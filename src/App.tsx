@@ -1,16 +1,30 @@
 import React, { useRef, useState } from 'react';
-import { ClipboardPaste, Globe } from 'lucide-react';
+import {
+  ChevronDown,
+  ClipboardPaste,
+  Clock,
+  Film,
+  Globe,
+  Images,
+  ShieldCheck,
+} from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { DeveloperProfileModal } from './components/DeveloperProfileModal';
 import { ExtractorWorkspace } from './components/ExtractorWorkspace';
 import { COPY, type Language } from './i18n/copy';
 
 const HERO_IMAGE = '/src/assets/images/hero_media_studio_1796624731605.jpg';
 const WORKFLOW_IMAGE = '/src/assets/images/feature_mobile_workflow_1796624731685.jpg';
 
+const FEATURE_ICONS = [Film, Clock, Images, ShieldCheck] as const;
+
 export function App() {
   const [lang, setLang] = useState<Language>('mr');
   const [toast, setToast] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [workflowImgFailed, setWorkflowImgFailed] = useState(false);
+  const [developerModalOpen, setDeveloperModalOpen] = useState(false);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const extractorInputRef = useRef<HTMLInputElement | null>(null);
 
   const t = COPY[lang];
@@ -41,328 +55,530 @@ export function App() {
   };
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#FAFAFB] text-[#111827]">
-      {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#FAFAFB]/95 backdrop-blur-sm border-b border-zinc-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
-          <a
-            href="#top"
-            className="font-display text-xl font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0"
-          >
-            {t.brand}
-          </a>
-
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-600"
-          >
-            <a
-              href="#downloader"
-              className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.nav.downloader}
-            </a>
-            <a
-              href="#features"
-              className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.nav.features}
-            </a>
-            <a
-              href="#how-to-use"
-              className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.nav.howToUse}
-            </a>
-            <a
-              href="#faq"
-              className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.nav.faq}
-            </a>
-          </nav>
-
-          <div className="flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={handleTopCta}
-              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
-            >
-              <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.topCta}</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {/* Hero Split */}
-        <section className="py-6 sm:py-10 lg:py-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
-              {/* Left Column */}
-              <div className="lg:col-span-7 flex flex-col justify-between gap-5 lg:gap-8">
-                <div className="space-y-3 sm:space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-zinc-500">{t.heroKicker}</p>
-                    <div
-                      role="group"
-                      aria-label="Language Switcher"
-                      className="inline-flex items-center gap-1 p-1 bg-zinc-100 border border-zinc-200 rounded-lg"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setLang('mr')}
-                        className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                          lang === 'mr'
-                            ? 'bg-white text-zinc-900 shadow-xs'
-                            : 'text-zinc-600 hover:text-zinc-900'
-                        }`}
-                      >
-                        मराठी
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLang('en')}
-                        className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                          lang === 'en'
-                            ? 'bg-white text-zinc-900 shadow-xs'
-                            : 'text-zinc-600 hover:text-zinc-900'
-                        }`}
-                      >
-                        English
-                      </button>
-                    </div>
-                  </div>
-
-                  <h1
-                    className="font-display font-bold tracking-tight text-zinc-900 leading-[1.14]"
-                    style={{
-                      fontSize: 'clamp(1.75rem, 4vw, 3.5rem)',
-                      textWrap: 'balance',
-                    }}
-                  >
-                    {t.heroTitle}
-                  </h1>
-
-                  <p className="text-sm sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
-                    {t.heroSubtitle}
-                  </p>
-                </div>
-
-                <div className="hidden sm:flex flex-wrap items-center gap-4 pt-2">
-                  <a
-                    href="#downloader"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleTopCta();
-                    }}
-                    className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] rounded-lg transition-colors whitespace-nowrap"
-                  >
-                    <span>{t.downloadAction}</span>
-                  </a>
-                  <a
-                    href="#how-to-use"
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-zinc-700 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
-                  >
-                    <span>{t.nav.howToUse}</span>
-                  </a>
-                </div>
-              </div>
-
-              {/* Right Column: Hero Media Visual (Desktop) */}
-              <div className="hidden lg:block lg:col-span-5">
-                <div className="relative h-full min-h-[280px] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-100">
-                  {!heroImgFailed ? (
-                    <img
-                      src={HERO_IMAGE}
-                      alt="InstaKosh creator studio workspace"
-                      referrerPolicy="no-referrer"
-                      onError={() => setHeroImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-zinc-100 to-zinc-200">
-                      <Globe className="w-8 h-8 text-zinc-400 mb-2" />
-                      <span className="font-display font-semibold text-zinc-700">InstaKosh</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Interactive Instagram Downloader Workspace */}
-        <ExtractorWorkspace
-          lang={lang}
-          inputRef={extractorInputRef}
-          onNotify={showToast}
-        />
-
-        {/* Core Capabilities Bento Grid */}
-        <section id="features" className="py-16 border-t border-zinc-200 bg-[#FAFAFB]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl mb-10">
-              <h2
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
-                style={{ textWrap: 'balance' }}
-              >
-                {t.featuresHeading}
-              </h2>
-              <p className="mt-2 text-base text-zinc-600">{t.featuresLead}</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {t.features.map((feat, idx) => {
-                const spanClass = idx === 0 || idx === 3 ? 'md:col-span-2' : 'md:col-span-1';
-                return (
-                  <article
-                    key={feat.num}
-                    className={`${spanClass} p-6 sm:p-8 rounded-xl bg-white border border-zinc-200 flex flex-col justify-between gap-6`}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                          {feat.num}
-                        </span>
-                        <span className="text-xs text-zinc-500">{feat.meta}</span>
-                      </div>
-                      <h3 className="font-display text-xl font-semibold text-zinc-900">
-                        {feat.title}
-                      </h3>
-                      <p className="text-sm sm:text-base text-zinc-600 leading-relaxed">
-                        {feat.desc}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* How To Use */}
-        <section id="how-to-use" className="py-16 border-t border-zinc-200 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-              <div className="lg:col-span-5">
-                <div className="h-64 sm:h-80 lg:h-full min-h-[280px] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-100">
-                  {!workflowImgFailed ? (
-                    <img
-                      src={WORKFLOW_IMAGE}
-                      alt="Mobile and camera workflow for saving Instagram media"
-                      referrerPolicy="no-referrer"
-                      onError={() => setWorkflowImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-sm text-zinc-500">
-                      InstaKosh Workflow
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 flex flex-col justify-center">
-                <h2
-                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 mb-8"
-                  style={{ textWrap: 'balance' }}
-                >
-                  {t.howToHeading}
-                </h2>
-
-                <div className="divide-y divide-zinc-200 border-t border-b border-zinc-200">
-                  {t.howToSteps.map((step) => (
-                    <div key={step.num} className="py-5 flex items-start gap-5">
-                      <span className="font-mono text-sm font-medium text-[#E11D48] tabular-nums pt-0.5 shrink-0">
-                        {step.num}
-                      </span>
-                      <div className="space-y-1">
-                        <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900">
-                          {step.title}
-                        </h3>
-                        <p className="text-sm text-zinc-600 leading-relaxed">{step.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* User FAQ Section */}
-        <section id="faq" className="py-16 border-t border-zinc-200 bg-[#FAFAFB]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl mb-10">
-              <h2
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
-                style={{ textWrap: 'balance' }}
-              >
-                {t.faqHeading}
-              </h2>
-              <p className="mt-2 text-base text-zinc-600">{t.faqLead}</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {t.faqs.map((item) => (
-                <article
-                  key={item.q}
-                  className="p-6 rounded-xl bg-white border border-zinc-200 space-y-2"
-                >
-                  <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900">
-                    {item.q}
-                  </h3>
-                  <p className="text-sm text-zinc-600 leading-relaxed">{item.a}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Quiet Footer */}
-      <footer className="border-t border-zinc-200 bg-white py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="space-y-1">
+    <MotionConfig reducedMotion="user">
+      <div id="top" className="min-h-screen flex flex-col bg-[#FAF9F7] text-[#111827]">
+        {/* Animated Accent Hairline + Strict 3-Zone Top Bar */}
+        <header className="sticky top-0 z-40 bg-[#FAF9F7]/90 backdrop-blur-md border-b border-zinc-200/80">
+          <div
+            aria-hidden="true"
+            className="h-0.5 w-full bg-gradient-to-r from-[#E11D48] via-[#F97316] to-[#DB2777] animate-accent-bar"
+          />
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
             <a
               href="#top"
-              className="font-display text-lg font-bold tracking-tight text-zinc-900"
+              className="font-display text-xl font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0 transition-opacity hover:opacity-80"
             >
               {t.brand}
             </a>
-            <p className="text-sm font-medium text-zinc-700">{t.footerCredit}</p>
-            <p className="text-xs text-zinc-500">{t.footerNote}</p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-zinc-600">
-            <a href="#downloader" className="hover:text-zinc-900 whitespace-nowrap">
-              {t.nav.downloader}
-            </a>
-            <a href="#features" className="hover:text-zinc-900 whitespace-nowrap">
-              {t.nav.features}
-            </a>
-            <a href="#how-to-use" className="hover:text-zinc-900 whitespace-nowrap">
-              {t.nav.howToUse}
-            </a>
-            <a href="#faq" className="hover:text-zinc-900 whitespace-nowrap">
-              {t.nav.faq}
-            </a>
-          </div>
-        </div>
-      </footer>
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-600"
+            >
+              <a
+                href="#downloader"
+                className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                {t.nav.downloader}
+              </a>
+              <a
+                href="#features"
+                className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                {t.nav.features}
+              </a>
+              <a
+                href="#how-to-use"
+                className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                {t.nav.howToUse}
+              </a>
+              <a
+                href="#faq"
+                className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+              >
+                {t.nav.faq}
+              </a>
+              <button
+                type="button"
+                onClick={() => setDeveloperModalOpen(true)}
+                className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.nav.developer}
+              </button>
+            </nav>
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-lg"
-        >
-          {toast}
-        </div>
-      )}
-    </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setDeveloperModalOpen(true)}
+                className="md:hidden px-3 py-2 min-h-[40px] text-xs font-medium text-zinc-700 hover:text-zinc-900 border border-zinc-200 bg-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.nav.developer}
+              </motion.button>
+              <motion.button
+                type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={handleTopCta}
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.topCta}</span>
+              </motion.button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1">
+          {/* Studio Hero Split */}
+          <section className="relative overflow-hidden py-7 sm:py-11 lg:py-16">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 studio-grid-bg opacity-65 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_80%)]"
+            />
+            <motion.div
+              aria-hidden="true"
+              animate={{ x: [0, 22, 0], y: [0, -12, 0] }}
+              transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[42rem] h-64 rounded-full bg-gradient-to-r from-rose-200/40 via-amber-100/35 to-pink-200/40 blur-3xl"
+            />
+
+            <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
+                {/* Left Column */}
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                  className="lg:col-span-7 flex flex-col justify-between gap-5 lg:gap-8"
+                >
+                  <div className="space-y-3 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs font-medium text-zinc-600">{t.heroKicker}</p>
+                      <div
+                        role="group"
+                        aria-label="Language Switcher"
+                        className="inline-flex items-center gap-1 p-1 bg-white/90 border border-zinc-200 rounded-lg shadow-2xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setLang('mr')}
+                          className={`relative px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                            lang === 'mr'
+                              ? 'text-white'
+                              : 'text-zinc-600 hover:text-zinc-900'
+                          }`}
+                        >
+                          {lang === 'mr' && (
+                            <motion.span
+                              layoutId="lang-pill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 bg-zinc-900 rounded-md"
+                            />
+                          )}
+                          <span className="relative z-10">मराठी</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLang('en')}
+                          className={`relative px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                            lang === 'en'
+                              ? 'text-white'
+                              : 'text-zinc-600 hover:text-zinc-900'
+                          }`}
+                        >
+                          {lang === 'en' && (
+                            <motion.span
+                              layoutId="lang-pill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 bg-zinc-900 rounded-md"
+                            />
+                          )}
+                          <span className="relative z-10">English</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <h1
+                      className="font-display font-bold tracking-tight text-zinc-900 leading-[1.12]"
+                      style={{
+                        fontSize: 'clamp(1.85rem, 4.1vw, 3.55rem)',
+                        textWrap: 'balance',
+                      }}
+                    >
+                      {t.heroTitle}
+                    </h1>
+
+                    <p className="text-sm sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
+                      {t.heroSubtitle}
+                    </p>
+                  </div>
+
+                  <div className="hidden sm:flex flex-wrap items-center gap-4 pt-2">
+                    <motion.a
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.97 }}
+                      href="#downloader"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleTopCta();
+                      }}
+                      className="btn-shimmer inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#E11D48] to-[#DB2777] hover:from-[#BE123C] hover:to-[#BE185D] rounded-xl transition-all whitespace-nowrap shadow-sm shadow-rose-500/20"
+                    >
+                      <span>{t.downloadAction}</span>
+                    </motion.a>
+                    <motion.a
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.97 }}
+                      href="#how-to-use"
+                      className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-zinc-700 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl transition-colors whitespace-nowrap"
+                    >
+                      <span>{t.nav.howToUse}</span>
+                    </motion.a>
+                  </div>
+                </motion.div>
+
+                {/* Right Column: Hero Studio Frame (Desktop) */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.35, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="hidden lg:block lg:col-span-5"
+                >
+                  <div className="group relative h-full min-h-[300px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-900 shadow-[0_20px_50px_-20px_rgba(24,24,27,0.22)]">
+                    {!heroImgFailed ? (
+                      <img
+                        src={HERO_IMAGE}
+                        alt="InstaKosh creator studio workspace"
+                        referrerPolicy="no-referrer"
+                        onError={() => setHeroImgFailed(true)}
+                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-zinc-900 to-zinc-800 text-white">
+                        <Globe className="w-8 h-8 text-rose-400 mb-2" />
+                        <span className="font-display font-semibold">InstaKosh</span>
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-transparent text-white">
+                      <p className="font-mono text-xs text-zinc-200 tracking-tight transition-transform duration-300 group-hover:translate-x-1">
+                        MP4 1080p · Original Audio · JPG Carousel
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            </div>
+          </section>
+
+          {/* Interactive Instagram Downloader Workspace */}
+          <ExtractorWorkspace
+            lang={lang}
+            inputRef={extractorInputRef}
+            onNotify={showToast}
+          />
+
+          {/* Core Capabilities Bento Grid */}
+          <section id="features" className="py-16 border-t border-zinc-200 bg-[#FAF9F7]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.35 }}
+                className="max-w-2xl mb-10"
+              >
+                <h2
+                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {t.featuresHeading}
+                </h2>
+                <p className="mt-2 text-base text-zinc-600">{t.featuresLead}</p>
+              </motion.div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {t.features.map((feat, idx) => {
+                  const spanClass = idx === 0 || idx === 3 ? 'md:col-span-2' : 'md:col-span-1';
+                  const isFeaturedDark = idx === 0;
+                  const Icon = FEATURE_ICONS[idx] ?? Film;
+
+                  return (
+                    <motion.article
+                      key={feat.num}
+                      initial={{ opacity: 0, y: 18 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{ duration: 0.32, delay: idx * 0.07 }}
+                      whileHover={{ y: -4 }}
+                      className={`group relative overflow-hidden ${spanClass} p-6 sm:p-8 rounded-2xl border flex flex-col justify-between gap-6 transition-shadow duration-200 ${
+                        isFeaturedDark
+                          ? 'bg-zinc-950 text-white border-zinc-800 shadow-[0_18px_40px_-20px_rgba(24,24,27,0.5)] hover:shadow-[0_24px_50px_-18px_rgba(225,29,72,0.28)]'
+                          : 'bg-white text-zinc-900 border-zinc-200 hover:border-zinc-300 hover:shadow-[0_14px_32px_-16px_rgba(24,24,27,0.14)]'
+                      }`}
+                    >
+                      {isFeaturedDark && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-rose-600/15 blur-3xl opacity-60 group-hover:opacity-100 transition-opacity duration-300"
+                        />
+                      )}
+                      <div className="relative space-y-4">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 ${
+                                isFeaturedDark
+                                  ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                                  : 'bg-rose-50 border-rose-100 text-[#E11D48]'
+                              }`}
+                            >
+                              <Icon className="w-5 h-5" aria-hidden="true" />
+                            </span>
+                            <span
+                              className={`font-mono text-xs tabular-nums ${
+                                isFeaturedDark ? 'text-zinc-400' : 'text-zinc-500'
+                              }`}
+                            >
+                              {feat.num}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-xs font-medium ${
+                              isFeaturedDark ? 'text-zinc-400' : 'text-zinc-500'
+                            }`}
+                          >
+                            {feat.meta}
+                          </span>
+                        </div>
+                        <h3
+                          className={`font-display text-xl font-semibold ${
+                            isFeaturedDark ? 'text-white' : 'text-zinc-900'
+                          }`}
+                        >
+                          {feat.title}
+                        </h3>
+                        <p
+                          className={`text-sm sm:text-base leading-relaxed ${
+                            isFeaturedDark ? 'text-zinc-300' : 'text-zinc-600'
+                          }`}
+                        >
+                          {feat.desc}
+                        </p>
+                      </div>
+                    </motion.article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* How To Use */}
+          <section id="how-to-use" className="py-16 border-t border-zinc-200 bg-white">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+                <motion.div
+                  initial={{ opacity: 0, x: -16 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.35 }}
+                  className="lg:col-span-5"
+                >
+                  <div className="group relative h-64 sm:h-80 lg:h-full min-h-[280px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 shadow-sm">
+                    {!workflowImgFailed ? (
+                      <img
+                        src={WORKFLOW_IMAGE}
+                        alt="Mobile workflow for saving Instagram media"
+                        referrerPolicy="no-referrer"
+                        onError={() => setWorkflowImgFailed(true)}
+                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-sm text-zinc-500">
+                        InstaKosh Workflow
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-zinc-950/80 via-zinc-950/30 to-transparent text-white">
+                      <p className="font-mono text-xs text-zinc-200 transition-transform duration-300 group-hover:translate-x-1">
+                        Copy · Paste · Save HD
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+
+                <div className="lg:col-span-7 flex flex-col justify-center">
+                  <motion.h2
+                    initial={{ opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.3 }}
+                    className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 mb-8"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    {t.howToHeading}
+                  </motion.h2>
+
+                  <div className="divide-y divide-zinc-200 border-t border-b border-zinc-200">
+                    {t.howToSteps.map((step, idx) => (
+                      <motion.div
+                        key={step.num}
+                        initial={{ opacity: 0, x: 18 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.3, delay: idx * 0.08 }}
+                        className="group py-5 flex items-start gap-4 sm:gap-5"
+                      >
+                        <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-rose-50 border border-rose-100 font-mono text-xs font-semibold text-[#E11D48] tabular-nums shrink-0 mt-0.5 transition-all duration-200 group-hover:bg-[#E11D48] group-hover:text-white group-hover:scale-105">
+                          {step.num.replace('.', '')}
+                        </span>
+                        <div className="space-y-1">
+                          <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900">
+                            {step.title}
+                          </h3>
+                          <p className="text-sm text-zinc-600 leading-relaxed">{step.desc}</p>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Interactive FAQ Accordion */}
+          <section id="faq" className="py-16 border-t border-zinc-200 bg-[#FAF9F7]">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.3 }}
+                className="mb-10"
+              >
+                <h2
+                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {t.faqHeading}
+                </h2>
+                <p className="mt-2 text-base text-zinc-600">{t.faqLead}</p>
+              </motion.div>
+
+              <div className="space-y-3">
+                {t.faqs.map((item, idx) => {
+                  const isOpen = openFaqIndex === idx;
+                  return (
+                    <motion.div
+                      key={item.q}
+                      initial={{ opacity: 0, y: 10 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{ duration: 0.25, delay: idx * 0.05 }}
+                      className="rounded-2xl bg-white border border-zinc-200 overflow-hidden transition-colors hover:border-zinc-300"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        className="w-full px-5 py-4 min-h-[56px] flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
+                      >
+                        <span className="font-display text-sm sm:text-base font-semibold text-zinc-900">
+                          {item.q}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[#E11D48]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            key="faq-answer"
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.18 }}
+                            className="px-5 pb-4 pt-0 text-sm text-zinc-600 leading-relaxed border-t border-zinc-100"
+                          >
+                            <p className="pt-3">{item.a}</p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        </main>
+
+        {/* Quiet Footer */}
+        <footer className="border-t border-zinc-200 bg-white py-10">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div className="space-y-1">
+              <a
+                href="#top"
+                className="font-display text-lg font-bold tracking-tight text-zinc-900"
+              >
+                {t.brand}
+              </a>
+              <p className="text-sm font-medium text-zinc-700">{t.footerCredit}</p>
+              <p className="text-xs text-zinc-500">{t.footerNote}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-zinc-600">
+              <a href="#downloader" className="hover:text-zinc-900 whitespace-nowrap">
+                {t.nav.downloader}
+              </a>
+              <a href="#features" className="hover:text-zinc-900 whitespace-nowrap">
+                {t.nav.features}
+              </a>
+              <a href="#how-to-use" className="hover:text-zinc-900 whitespace-nowrap">
+                {t.nav.howToUse}
+              </a>
+              <a href="#faq" className="hover:text-zinc-900 whitespace-nowrap">
+                {t.nav.faq}
+              </a>
+              <button
+                type="button"
+                onClick={() => setDeveloperModalOpen(true)}
+                className="hover:text-zinc-900 whitespace-nowrap cursor-pointer"
+              >
+                {t.nav.developer}
+              </button>
+            </div>
+          </div>
+        </footer>
+
+        <DeveloperProfileModal
+          open={developerModalOpen}
+          lang={lang}
+          onClose={() => setDeveloperModalOpen(false)}
+          onNotify={showToast}
+        />
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key="toast-banner"
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.18 }}
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium shadow-lg"
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }
 

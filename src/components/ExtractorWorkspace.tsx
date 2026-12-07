@@ -2,15 +2,18 @@ import React, { useRef, useState } from 'react';
 import {
   Check,
   ClipboardPaste,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   Film,
   Image as ImageIcon,
+  Layers,
   Loader2,
   Trash2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { COPY, type Language } from '../i18n/copy';
 import {
   buildProxyDownloadUrl,
@@ -147,17 +150,24 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
     filteredItems.length > 0 ? filteredItems : result?.ok ? result.items : [];
 
   return (
-    <section id="downloader" className="py-7 sm:py-12 border-t border-zinc-200 bg-white">
+    <section id="downloader" className="py-8 sm:py-12 border-t border-zinc-200/80 bg-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Centered indown-inspired Category Selector & Input Container */}
+        {/* Centered Category Selector & Elevated Studio Input Container */}
         <div className="max-w-4xl mx-auto">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mb-4">
             <div
               role="tablist"
               aria-label="Instagram Media Type"
-              className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg border border-zinc-200 overflow-x-auto max-w-full"
+              className="inline-flex items-center gap-1 p-1 bg-zinc-100/90 rounded-xl border border-zinc-200/90 overflow-x-auto max-w-full"
             >
-              {(['all', 'video', 'story', 'photo'] as const).map((tabKey) => {
+              {(
+                [
+                  { key: 'all', Icon: Layers },
+                  { key: 'video', Icon: Film },
+                  { key: 'story', Icon: Clock },
+                  { key: 'photo', Icon: ImageIcon },
+                ] as const
+              ).map(({ key: tabKey, Icon }) => {
                 const active = activeTab === tabKey;
                 return (
                   <button
@@ -166,13 +176,26 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(tabKey)}
-                    className={`px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48] ${
-                      active
-                        ? 'bg-white text-zinc-900 shadow-xs'
-                        : 'text-zinc-600 hover:text-zinc-900'
+                    className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48] ${
+                      active ? 'text-zinc-900' : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
-                    {t.tabs[tabKey]}
+                    {active && (
+                      <motion.span
+                        layoutId="instakosh-active-tab"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 bg-white rounded-lg shadow-sm ring-1 ring-zinc-200/70"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <Icon
+                        className={`w-3.5 h-3.5 transition-colors ${
+                          active ? 'text-[#E11D48]' : 'text-zinc-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{t.tabs[tabKey]}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -181,8 +204,8 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
 
           {/* Link Extraction Form */}
           <form onSubmit={handleExtract} className="space-y-3">
-            <div className="flex flex-col sm:flex-row items-stretch gap-3 p-2 bg-zinc-50 border border-zinc-200 rounded-xl focus-within:border-zinc-900 focus-within:bg-white transition-colors">
-              <div className="relative flex-1 flex items-center min-w-0">
+            <div className="flex flex-col sm:flex-row items-stretch gap-3 p-2.5 bg-white border border-zinc-200 rounded-2xl shadow-[0_14px_40px_-14px_rgba(24,24,27,0.12)] focus-within:border-[#E11D48] focus-within:ring-4 focus-within:ring-rose-500/10 transition-all">
+              <div className="relative flex-1 flex items-center min-w-0 bg-zinc-50/80 rounded-xl px-1">
                 <input
                   ref={inputRef}
                   type="url"
@@ -192,7 +215,7 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                   onPaste={handleInputPaste}
                   placeholder={t.placeholders[activeTab]}
                   aria-label="Instagram Link"
-                  className="w-full min-h-[48px] px-3.5 pr-28 bg-transparent text-zinc-900 placeholder:text-zinc-400 text-sm sm:text-base font-mono focus:outline-none min-w-0"
+                  className="w-full min-h-[48px] px-3 pr-28 bg-transparent text-zinc-900 placeholder:text-zinc-400 text-sm sm:text-base font-mono focus:outline-none min-w-0"
                 />
                 <div className="absolute right-1.5 flex items-center gap-1">
                   {urlInput && (
@@ -209,21 +232,24 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   )}
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.96 }}
                     onClick={handlePasteFromClipboard}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-md hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                   >
-                    <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ClipboardPaste className="w-3.5 h-3.5 text-[#E11D48]" aria-hidden="true" />
                     <span>{t.pasteBtn}</span>
-                  </button>
+                  </motion.button>
                 </div>
               </div>
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                className="btn-shimmer inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] text-sm font-semibold text-white bg-gradient-to-r from-[#E11D48] to-[#DB2777] hover:from-[#BE123C] hover:to-[#BE185D] disabled:opacity-60 rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm shadow-rose-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
               >
                 {loading ? (
                   <>
@@ -236,7 +262,7 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                     <span>{t.downloadAction}</span>
                   </>
                 )}
-              </button>
+              </motion.button>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 px-1">
@@ -258,26 +284,42 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
           </form>
 
           {/* Error State */}
-          {result && !result.ok && (
-            <div
-              role="alert"
-              className="mt-6 p-5 rounded-xl border border-rose-200 bg-rose-50/70 text-zinc-900"
-            >
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-rose-800">
-                  {lang === 'mr' ? 'मीडिया मिळू शकला नाही' : 'Extraction could not complete'}
-                </p>
-                <p className="text-sm text-zinc-700 leading-relaxed">
-                  {lang === 'mr' ? result.errorMessageMr || result.errorMessage : result.errorMessage}
-                </p>
-              </div>
-            </div>
-          )}
+          <AnimatePresence>
+            {result && !result.ok && (
+              <motion.div
+                key="extract-error"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2 }}
+                role="alert"
+                className="mt-6 p-5 rounded-xl border border-rose-200 bg-rose-50/70 text-zinc-900"
+              >
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-rose-800">
+                    {lang === 'mr' ? 'मीडिया मिळू शकला नाही' : 'Extraction could not complete'}
+                  </p>
+                  <p className="text-sm text-zinc-700 leading-relaxed">
+                    {lang === 'mr' ? result.errorMessageMr || result.errorMessage : result.errorMessage}
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Extracted Results (indown-style preview + direct MP4 / JPG downloads) */}
-        {result && result.ok && displayItems.length > 0 && (
-          <div ref={resultsRef} className="mt-8 pt-8 border-t border-zinc-200">
+        {/* Extracted Results (preview + direct MP4 / JPG downloads) */}
+        <AnimatePresence>
+          {result && result.ok && displayItems.length > 0 && (
+            <motion.div
+              key="extract-results"
+              ref={resultsRef}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="mt-8 pt-8 border-t border-zinc-200"
+            >
             <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
               <div>
                 <h2 className="font-display text-xl font-semibold text-zinc-900">
@@ -301,7 +343,7 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {displayItems.map((item) => {
+              {displayItems.map((item, idx) => {
                 const downloadHref = buildProxyDownloadUrl(item, result.extractedVia);
                 const videoPreviewSrc =
                   item.type === 'video'
@@ -331,9 +373,13 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                   : undefined;
 
                 return (
-                  <article
+                  <motion.article
                     key={item.id}
-                    className="flex flex-col border border-zinc-200 rounded-xl bg-white overflow-hidden"
+                    initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.25, delay: Math.min(idx * 0.06, 0.3) }}
+                    whileHover={{ y: -4 }}
+                    className="flex flex-col border border-zinc-200 rounded-2xl bg-white overflow-hidden shadow-xs hover:shadow-[0_16px_38px_-14px_rgba(24,24,27,0.16)] transition-shadow"
                   >
                     <div className="relative aspect-[9/16] max-h-[460px] bg-zinc-950 overflow-hidden">
                       {item.type === 'video' && videoPreviewSrc ? (
@@ -372,20 +418,21 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                         <span className="uppercase font-mono">{item.type}</span>
                       </div>
 
-                      <a
+                      <motion.a
+                        whileTap={{ scale: 0.98 }}
                         href={downloadHref}
                         download={item.filename}
-                        className="inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[44px] text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] rounded-lg transition-colors whitespace-nowrap"
+                        className="btn-shimmer inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[44px] text-sm font-semibold text-white bg-gradient-to-r from-[#E11D48] to-[#DB2777] hover:from-[#BE123C] hover:to-[#BE185D] rounded-xl transition-all whitespace-nowrap shadow-xs"
                       >
                         <Download className="w-4 h-4" aria-hidden="true" />
                         <span>{item.type === 'video' ? t.downloadVideo : t.downloadPhoto}</span>
-                      </a>
+                      </motion.a>
 
                       {item.type === 'video' && thumbDownloadHref && (
                         <a
                           href={thumbDownloadHref}
                           download={item.filename.replace(/\.mp4$/i, '_cover.jpg')}
-                          className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 min-h-[40px] text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 min-h-[40px] text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-xl transition-colors whitespace-nowrap"
                         >
                           <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{t.downloadThumb}</span>
@@ -416,12 +463,13 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                         </button>
                       </div>
                     </div>
-                  </article>
+                  </motion.article>
                 );
               })}
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Recent History */}
         <div className="mt-10 pt-8 border-t border-zinc-200">
@@ -443,12 +491,17 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
             <p className="text-sm text-zinc-500">{t.emptyHistory}</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {history.map((entry) => (
-                <button
+              {history.map((entry, idx) => (
+                <motion.button
                   key={entry.id}
                   type="button"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: Math.min(idx * 0.04, 0.2) }}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={() => handleLoadHistoryItem(entry)}
-                  className="flex items-center gap-3 p-3 text-left border border-zinc-200 rounded-lg bg-zinc-50/70 hover:bg-white hover:border-zinc-300 transition-colors cursor-pointer min-w-0"
+                  className="flex items-center gap-3 p-3 text-left border border-zinc-200 rounded-xl bg-zinc-50/70 hover:bg-white hover:border-zinc-300 hover:shadow-sm transition-colors cursor-pointer min-w-0"
                 >
                   <div className="w-11 h-11 rounded-md bg-zinc-200 overflow-hidden shrink-0 flex items-center justify-center text-zinc-500">
                     {entry.thumbnailUrl ? (
@@ -474,7 +527,7 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                       {entry.kind} · {entry.items.length} file
                     </p>
                   </div>
-                </button>
+                </motion.button>
               ))}
             </div>
           )}
