@@ -11,7 +11,11 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
+      - key: APP_URL
+        value: https://instagram-story-download.onrender.com
       - key: IG_SESSION_COOKIE
         sync: false
       - key: COBALT_API_URL
+        sync: false
+      - key: GOOGLE_SITE_VERIFICATION
         sync: false

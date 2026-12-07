@@ -172,11 +172,45 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    const rawVerification = (process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+    const safeVerification = /^[A-Za-z0-9_-]{10,128}$/.test(rawVerification)
+      ? rawVerification
+      : '';
+    const rawAppUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    let safeAppUrl = '';
+    if (rawAppUrl) {
+      try {
+        const parsedAppUrl = new URL(rawAppUrl);
+        if (parsedAppUrl.protocol === 'https:' || parsedAppUrl.protocol === 'http:') {
+          safeAppUrl = parsedAppUrl.origin;
+        }
+      } catch {
+        // Ignore invalid APP_URL
+      }
+    }
+
+    let cachedIndexHtml: string | null = null;
+    if (fs.existsSync(indexHtmlPath)) {
+      let html = fs.readFileSync(indexHtmlPath, 'utf-8');
+      if (safeAppUrl) {
+        html = html.replaceAll('https://instagram-story-download.onrender.com', safeAppUrl);
+      }
+      if (safeVerification) {
+        html = html.replace(
+          '</head>',
+          `    <meta name="google-site-verification" content="${safeVerification}" />\n  </head>`
+        );
+      }
+      cachedIndexHtml = html;
+    }
+
+    app.use(express.static(distDir, { index: false }));
     app.get('*', (_req, res) => {
-      const indexHtml = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
+      if (cachedIndexHtml) {
+        res.type('html').send(cachedIndexHtml);
+      } else if (fs.existsSync(indexHtmlPath)) {
+        res.sendFile(indexHtmlPath);
       } else {
         res.status(404).send('Build output not found');
       }
