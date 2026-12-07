@@ -56,6 +56,10 @@ async function startServer() {
     res.json({ ok: true, service: 'InstaKosh', developer: 'Awasthi Pradeep' });
   });
 
+  app.get('/googleaac11868e59f7192.html', (_req, res) => {
+    res.type('text/html; charset=utf-8').send('google-site-verification: googleaac11868e59f7192.html');
+  });
+
   app.post('/api/instagram/extract', async (req, res) => {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
     const result = await extractInstagramMedia(rawUrl);
