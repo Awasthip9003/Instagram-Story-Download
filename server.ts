@@ -23,6 +23,35 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
 
+  // Allow cross-origin API calls from GitHub Pages or Render frontends
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      try {
+        const parsedOrigin = new URL(origin);
+        const host = parsedOrigin.hostname.toLowerCase();
+        const isAllowedOrigin =
+          host.endsWith('.github.io') ||
+          host.endsWith('.onrender.com') ||
+          host === 'localhost' ||
+          host === '127.0.0.1';
+        if (isAllowedOrigin) {
+          res.setHeader('Access-Control-Allow-Origin', origin);
+          res.setHeader('Vary', 'Origin');
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        }
+      } catch {
+        // Ignore invalid origin header
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'InstaKosh', developer: 'Awasthi Pradeep' });
   });
@@ -42,6 +71,7 @@ async function startServer() {
   app.get('/api/instagram/proxy-download', async (req, res) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
     const rawFilename = typeof req.query.filename === 'string' ? req.query.filename : 'instakosh_media';
+    const isInline = req.query.inline === '1';
 
     const check = isAllowedInstagramCdnUrl(rawUrl);
     if (!check.valid || !check.parsed) {
@@ -50,20 +80,25 @@ async function startServer() {
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 25000);
 
     try {
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Referer: 'https://www.instagram.com/',
+      };
+      if (isInline && typeof req.headers.range === 'string') {
+        upstreamHeaders.Range = req.headers.range;
+      }
+
       const upstream = await fetch(check.parsed.toString(), {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-          Referer: 'https://www.instagram.com/',
-        },
+        headers: upstreamHeaders,
         redirect: 'manual',
         signal: controller.signal,
       });
 
-      if (!upstream.ok || !upstream.body) {
+      if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
         res.status(502).json({ error: 'Upstream Instagram CDN declined the download request.' });
         return;
       }
@@ -77,14 +112,20 @@ async function startServer() {
       const fallbackExt = contentType.startsWith('video/') ? 'mp4' : 'jpg';
       const safeName = sanitizeDownloadFilename(rawFilename, fallbackExt);
 
+      res.status(upstream.status === 206 ? 206 : 200);
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      res.setHeader(
+        'Content-Disposition',
+        isInline ? `inline; filename="${safeName}"` : `attachment; filename="${safeName}"`
+      );
       res.setHeader('Cache-Control', 'no-store');
 
+      const acceptRanges = upstream.headers.get('accept-ranges');
+      if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
       const contentLength = upstream.headers.get('content-length');
-      if (contentLength) {
-        res.setHeader('Content-Length', contentLength);
-      }
+      if (contentLength) res.setHeader('Content-Length', contentLength);
 
       const nodeStream = Readable.fromWeb(
         upstream.body as unknown as import('stream/web').ReadableStream

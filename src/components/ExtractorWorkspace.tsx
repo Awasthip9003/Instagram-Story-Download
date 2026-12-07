@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Check,
   ClipboardPaste,
@@ -8,13 +8,13 @@ import {
   Film,
   Image as ImageIcon,
   Loader2,
-  Settings2,
   Trash2,
   X,
 } from 'lucide-react';
 import { COPY, type Language } from '../i18n/copy';
 import {
   buildProxyDownloadUrl,
+  buildProxyPreviewUrl,
   clearHistoryStorage,
   extractInstagramFromClient,
   loadHistory,
@@ -25,13 +25,12 @@ import type { DownloadTab, ExtractionResult, HistoryEntry } from '../types/insta
 interface ExtractorWorkspaceProps {
   lang: Language;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  onOpenSettings: () => void;
   onNotify: (message: string) => void;
 }
 
 const SAMPLE_TEMPLATES: Record<DownloadTab, string> = {
-  all: 'https://www.instagram.com/reel/C8xYzExample/',
-  video: 'https://www.instagram.com/reel/C8xYzExample/',
+  all: 'https://www.instagram.com/reel/DgmNDGEhBj2/',
+  video: 'https://www.instagram.com/reel/DgmNDGEhBj2/',
   story: 'https://www.instagram.com/stories/instagram/3400000000000000000/',
   photo: 'https://www.instagram.com/p/C8xYzExample/',
 };
@@ -39,7 +38,6 @@ const SAMPLE_TEMPLATES: Record<DownloadTab, string> = {
 export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
   lang,
   inputRef,
-  onOpenSettings,
   onNotify,
 }) => {
   const t = COPY[lang];
@@ -50,13 +48,38 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+
+  const runExtraction = async (targetUrl: string) => {
+    if (loading || !targetUrl.trim()) return;
+    setLoading(true);
+    setResult(null);
+    setFailedImages({});
+
+    try {
+      const extracted = await extractInstagramFromClient(targetUrl);
+      setResult(extracted);
+      if (extracted.ok && extracted.items.length > 0) {
+        setHistory(saveHistoryEntry(extracted));
+        window.setTimeout(() => {
+          resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 120);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handlePasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (text) {
-        setUrlInput(text.trim());
+      if (text && text.trim()) {
+        const cleaned = text.trim();
+        setUrlInput(cleaned);
         inputRef.current?.focus();
+        if (/instagram\.com|instagr\.am/i.test(cleaned)) {
+          void runExtraction(cleaned);
+        }
       } else {
         inputRef.current?.focus();
       }
@@ -66,23 +89,18 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
     }
   };
 
+  const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text')?.trim();
+    if (pasted && /instagram\.com|instagr\.am/i.test(pasted)) {
+      e.preventDefault();
+      setUrlInput(pasted);
+      void runExtraction(pasted);
+    }
+  };
+
   const handleExtract = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (loading) return;
-
-    setLoading(true);
-    setResult(null);
-    setFailedImages({});
-
-    try {
-      const extracted = await extractInstagramFromClient(urlInput);
-      setResult(extracted);
-      if (extracted.ok && extracted.items.length > 0) {
-        setHistory(saveHistoryEntry(extracted));
-      }
-    } finally {
-      setLoading(false);
-    }
+    await runExtraction(urlInput);
   };
 
   const handleCopyText = async (text: string, id: string) => {
@@ -108,9 +126,12 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
       authorHandle: entry.authorHandle,
       caption: entry.caption,
       items: entry.items,
-      extractedVia: 'server-embed',
+      extractedVia: 'server-graphql',
       extractedAt: entry.savedAt,
     });
+    window.setTimeout(() => {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 100);
   };
 
   const filteredItems =
@@ -126,124 +147,122 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
     filteredItems.length > 0 ? filteredItems : result?.ok ? result.items : [];
 
   return (
-    <section id="downloader" className="py-12 border-t border-zinc-200 bg-white">
+    <section id="downloader" className="py-7 sm:py-12 border-t border-zinc-200 bg-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Segmented Mode Bar + Settings Trigger */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div
-            role="tablist"
-            aria-label="Instagram Media Type"
-            className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg border border-zinc-200 overflow-x-auto max-w-full"
-          >
-            {(['all', 'video', 'story', 'photo'] as const).map((tabKey) => {
-              const active = activeTab === tabKey;
-              return (
-                <button
-                  key={tabKey}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveTab(tabKey)}
-                  className={`px-3.5 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48] ${
-                    active
-                      ? 'bg-white text-zinc-900 shadow-xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  {t.tabs[tabKey]}
-                </button>
-              );
-            })}
+        {/* Centered indown-inspired Category Selector & Input Container */}
+        <div className="max-w-4xl mx-auto">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mb-4">
+            <div
+              role="tablist"
+              aria-label="Instagram Media Type"
+              className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg border border-zinc-200 overflow-x-auto max-w-full"
+            >
+              {(['all', 'video', 'story', 'photo'] as const).map((tabKey) => {
+                const active = activeTab === tabKey;
+                return (
+                  <button
+                    key={tabKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tabKey)}
+                    className={`px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48] ${
+                      active
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {t.tabs[tabKey]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
-          >
-            <Settings2 className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-            <span>{t.apiSettingsBtn}</span>
-          </button>
-        </div>
-
-        {/* Link Extraction Form */}
-        <form onSubmit={handleExtract} className="space-y-3">
-          <div className="flex flex-col sm:flex-row items-stretch gap-3 p-2 bg-zinc-50 border border-zinc-200 rounded-xl focus-within:border-zinc-900 focus-within:bg-white transition-colors">
-            <div className="relative flex-1 flex items-center min-w-0">
-              <input
-                ref={inputRef}
-                type="url"
-                inputMode="url"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder={t.placeholders[activeTab]}
-                aria-label="Instagram Link"
-                className="w-full h-11 px-3.5 pr-24 bg-transparent text-zinc-900 placeholder:text-zinc-400 text-sm sm:text-base font-mono focus:outline-none min-w-0"
-              />
-              <div className="absolute right-1.5 flex items-center gap-1">
-                {urlInput && (
+          {/* Link Extraction Form */}
+          <form onSubmit={handleExtract} className="space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch gap-3 p-2 bg-zinc-50 border border-zinc-200 rounded-xl focus-within:border-zinc-900 focus-within:bg-white transition-colors">
+              <div className="relative flex-1 flex items-center min-w-0">
+                <input
+                  ref={inputRef}
+                  type="url"
+                  inputMode="url"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  onPaste={handleInputPaste}
+                  placeholder={t.placeholders[activeTab]}
+                  aria-label="Instagram Link"
+                  className="w-full min-h-[48px] px-3.5 pr-28 bg-transparent text-zinc-900 placeholder:text-zinc-400 text-sm sm:text-base font-mono focus:outline-none min-w-0"
+                />
+                <div className="absolute right-1.5 flex items-center gap-1">
+                  {urlInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUrlInput('');
+                        setResult(null);
+                        inputRef.current?.focus();
+                      }}
+                      aria-label={t.clearBtn}
+                      className="p-2.5 text-zinc-400 hover:text-zinc-700 rounded-md transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setUrlInput('');
-                      setResult(null);
-                      inputRef.current?.focus();
-                    }}
-                    aria-label={t.clearBtn}
-                    className="p-2 text-zinc-400 hover:text-zinc-700 rounded-md transition-colors cursor-pointer"
+                    onClick={handlePasteFromClipboard}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-md hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.pasteBtn}</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handlePasteFromClipboard}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-md hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.pasteBtn}</span>
-                </button>
+                </div>
               </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <span>{t.extracting}</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                    <span>{t.downloadAction}</span>
+                  </>
+                )}
+              </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>{t.extracting}</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.downloadAction}</span>
-                </>
-              )}
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 px-1">
+              <span>{t.sampleHint}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const sample = SAMPLE_TEMPLATES[activeTab];
+                  setUrlInput(sample);
+                  if (sample.includes('DgmNDGEhBj2')) {
+                    void runExtraction(sample);
+                  }
+                }}
+                className="font-mono text-zinc-700 hover:text-[#E11D48] underline underline-offset-2 cursor-pointer truncate max-w-xs sm:max-w-md"
+              >
+                {SAMPLE_TEMPLATES[activeTab]}
+              </button>
+            </div>
+          </form>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 px-1">
-            <span>{t.sampleHint}</span>
-            <button
-              type="button"
-              onClick={() => setUrlInput(SAMPLE_TEMPLATES[activeTab])}
-              className="font-mono text-zinc-700 hover:text-[#E11D48] underline underline-offset-2 cursor-pointer truncate max-w-xs sm:max-w-md"
+          {/* Error State */}
+          {result && !result.ok && (
+            <div
+              role="alert"
+              className="mt-6 p-5 rounded-xl border border-rose-200 bg-rose-50/70 text-zinc-900"
             >
-              {SAMPLE_TEMPLATES[activeTab]}
-            </button>
-          </div>
-        </form>
-
-        {/* Error State */}
-        {result && !result.ok && (
-          <div
-            role="alert"
-            className="mt-6 p-5 rounded-xl border border-rose-200 bg-rose-50/70 text-zinc-900"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-rose-800">
                   {lang === 'mr' ? 'मीडिया मिळू शकला नाही' : 'Extraction could not complete'}
@@ -252,28 +271,22 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                   {lang === 'mr' ? result.errorMessageMr || result.errorMessage : result.errorMessage}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-zinc-900 bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start"
-              >
-                <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.apiSettingsBtn}</span>
-              </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Extracted Results */}
+        {/* Extracted Results (indown-style preview + direct MP4 / JPG downloads) */}
         {result && result.ok && displayItems.length > 0 && (
-          <div className="mt-8 pt-8 border-t border-zinc-200">
+          <div ref={resultsRef} className="mt-8 pt-8 border-t border-zinc-200">
             <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
               <div>
                 <h2 className="font-display text-xl font-semibold text-zinc-900">
                   {t.resultsHeading}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-zinc-500">
-                  {result.authorHandle && <span className="font-medium text-zinc-800">{result.authorHandle}</span>}
+                  {result.authorHandle && (
+                    <span className="font-medium text-zinc-800">{result.authorHandle}</span>
+                  )}
                   {result.authorHandle && <span aria-hidden="true">·</span>}
                   <span className="uppercase font-mono">{result.kind}</span>
                   <span aria-hidden="true">·</span>
@@ -290,33 +303,58 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {displayItems.map((item) => {
                 const downloadHref = buildProxyDownloadUrl(item, result.extractedVia);
-                const imgSrc = item.type === 'photo' ? item.url : item.thumbnailUrl;
+                const videoPreviewSrc =
+                  item.type === 'video'
+                    ? buildProxyPreviewUrl(item.url, item.filename, result.extractedVia)
+                    : undefined;
+                const posterPreviewSrc = item.thumbnailUrl
+                  ? buildProxyPreviewUrl(
+                      item.thumbnailUrl,
+                      item.filename.replace(/\.mp4$/i, '.jpg'),
+                      result.extractedVia
+                    )
+                  : undefined;
+                const imgPreviewSrc =
+                  item.type === 'photo'
+                    ? buildProxyPreviewUrl(item.url, item.filename, result.extractedVia)
+                    : posterPreviewSrc;
                 const imgBroken = failedImages[item.id];
+                const thumbDownloadHref = item.thumbnailUrl
+                  ? buildProxyDownloadUrl(
+                      {
+                        ...item,
+                        url: item.thumbnailUrl,
+                        filename: item.filename.replace(/\.mp4$/i, '_cover.jpg'),
+                      },
+                      result.extractedVia
+                    )
+                  : undefined;
 
                 return (
                   <article
                     key={item.id}
                     className="flex flex-col border border-zinc-200 rounded-xl bg-white overflow-hidden"
                   >
-                    <div className="relative aspect-[4/5] bg-zinc-100 overflow-hidden">
-                      {item.type === 'video' ? (
+                    <div className="relative aspect-[9/16] max-h-[460px] bg-zinc-950 overflow-hidden">
+                      {item.type === 'video' && videoPreviewSrc ? (
                         <video
-                          src={item.url}
-                          poster={item.thumbnailUrl}
+                          key={videoPreviewSrc}
+                          src={videoPreviewSrc}
+                          poster={posterPreviewSrc}
                           controls
                           playsInline
                           preload="metadata"
-                          className="w-full h-full object-cover bg-zinc-950"
+                          className="w-full h-full object-contain bg-zinc-950"
                         />
-                      ) : imgSrc && !imgBroken ? (
+                      ) : imgPreviewSrc && !imgBroken ? (
                         <img
-                          src={imgSrc}
+                          src={imgPreviewSrc}
                           alt={item.filename}
                           referrerPolicy="no-referrer"
                           onError={() =>
                             setFailedImages((prev) => ({ ...prev, [item.id]: true }))
                           }
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover bg-zinc-100"
                         />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-zinc-500">
@@ -326,45 +364,56 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                       )}
                     </div>
 
-                    <div className="p-4 flex flex-col gap-3">
+                    <div className="p-4 flex flex-col gap-2.5">
                       <div className="flex items-center justify-between text-xs text-zinc-500">
-                        <span className="font-mono text-zinc-700">{item.qualityLabel}</span>
+                        <span className="font-mono font-medium text-zinc-800">
+                          {item.qualityLabel}
+                        </span>
                         <span className="uppercase font-mono">{item.type}</span>
                       </div>
 
-                      <div className="flex flex-col gap-2">
-                        <a
-                          href={downloadHref}
-                          download={item.filename}
-                          className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-semibold text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors whitespace-nowrap"
-                        >
-                          <Download className="w-4 h-4" aria-hidden="true" />
-                          <span>{t.downloadFile}</span>
-                        </a>
+                      <a
+                        href={downloadHref}
+                        download={item.filename}
+                        className="inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[44px] text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>{item.type === 'video' ? t.downloadVideo : t.downloadPhoto}</span>
+                      </a>
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t.openOriginal}</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyText(item.url, item.id)}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            {copiedId === item.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                            )}
-                            <span>{t.copyMediaUrl}</span>
-                          </button>
-                        </div>
+                      {item.type === 'video' && thumbDownloadHref && (
+                        <a
+                          href={thumbDownloadHref}
+                          download={item.filename.replace(/\.mp4$/i, '_cover.jpg')}
+                          className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 min-h-[40px] text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.downloadThumb}</span>
+                        </a>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.openOriginal}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(item.url, item.id)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {copiedId === item.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>{t.copyMediaUrl}</span>
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -404,7 +453,11 @@ export const ExtractorWorkspace: React.FC<ExtractorWorkspaceProps> = ({
                   <div className="w-11 h-11 rounded-md bg-zinc-200 overflow-hidden shrink-0 flex items-center justify-center text-zinc-500">
                     {entry.thumbnailUrl ? (
                       <img
-                        src={entry.thumbnailUrl}
+                        src={buildProxyPreviewUrl(
+                          entry.thumbnailUrl,
+                          'thumb.jpg',
+                          'server-graphql'
+                        )}
                         alt={entry.authorHandle || entry.kind}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"

@@ -1,24 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { Check, ClipboardPaste, Copy, Github, Globe } from 'lucide-react';
-import { ApiSettingsModal } from './components/ApiSettingsModal';
+import { ClipboardPaste, Globe } from 'lucide-react';
 import { ExtractorWorkspace } from './components/ExtractorWorkspace';
 import { COPY, type Language } from './i18n/copy';
 
 const HERO_IMAGE = '/src/assets/images/hero_media_studio_1796624731605.jpg';
 const WORKFLOW_IMAGE = '/src/assets/images/feature_mobile_workflow_1796624731685.jpg';
 
-const GIT_COMMANDS = `git init
-git add .
-git commit -m "Initial commit: InstaKosh by Awasthi Pradeep"
-git branch -M main
-git remote add origin https://github.com/<your-username>/instakosh.git
-git push -u origin main`;
-
 export function App() {
   const [lang, setLang] = useState<Language>('mr');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [copiedGit, setCopiedGit] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [workflowImgFailed, setWorkflowImgFailed] = useState(false);
   const extractorInputRef = useRef<HTMLInputElement | null>(null);
@@ -50,22 +40,11 @@ export function App() {
     window.setTimeout(() => extractorInputRef.current?.focus(), 250);
   };
 
-  const handleCopyGitCommands = async () => {
-    try {
-      await navigator.clipboard.writeText(GIT_COMMANDS);
-      setCopiedGit(true);
-      showToast(t.copiedToast);
-      window.setTimeout(() => setCopiedGit(false), 1800);
-    } catch {
-      showToast(t.clipboardDenied);
-    }
-  };
-
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#FAFAFB] text-[#111827]">
       {/* Strict 3-Zone Top Bar */}
       <header className="sticky top-0 z-40 bg-[#FAFAFB]/95 backdrop-blur-sm border-b border-zinc-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
           <a
             href="#top"
             className="font-display text-xl font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0"
@@ -96,10 +75,10 @@ export function App() {
               {t.nav.howToUse}
             </a>
             <a
-              href="#github-setup"
+              href="#faq"
               className="hover:text-zinc-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              {t.nav.github}
+              {t.nav.faq}
             </a>
           </nav>
 
@@ -107,7 +86,7 @@ export function App() {
             <button
               type="button"
               onClick={handleTopCta}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D48]"
             >
               <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.topCta}</span>
@@ -118,13 +97,13 @@ export function App() {
 
       <main className="flex-1">
         {/* Hero Split */}
-        <section className="py-12 lg:py-16">
+        <section className="py-6 sm:py-10 lg:py-16">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
               {/* Left Column */}
-              <div className="lg:col-span-7 flex flex-col justify-between gap-8">
-                <div className="space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="lg:col-span-7 flex flex-col justify-between gap-5 lg:gap-8">
+                <div className="space-y-3 sm:space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-xs font-medium text-zinc-500">{t.heroKicker}</p>
                     <div
                       role="group"
@@ -157,21 +136,21 @@ export function App() {
                   </div>
 
                   <h1
-                    className="font-display font-bold tracking-tight text-zinc-900 leading-[1.12]"
+                    className="font-display font-bold tracking-tight text-zinc-900 leading-[1.14]"
                     style={{
-                      fontSize: 'clamp(2.25rem, 4vw, 3.5rem)',
+                      fontSize: 'clamp(1.75rem, 4vw, 3.5rem)',
                       textWrap: 'balance',
                     }}
                   >
                     {t.heroTitle}
                   </h1>
 
-                  <p className="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
+                  <p className="text-sm sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
                     {t.heroSubtitle}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 pt-2">
+                <div className="hidden sm:flex flex-wrap items-center gap-4 pt-2">
                   <a
                     href="#downloader"
                     onClick={(e) => {
@@ -183,18 +162,17 @@ export function App() {
                     <span>{t.downloadAction}</span>
                   </a>
                   <a
-                    href="#github-setup"
+                    href="#how-to-use"
                     className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-zinc-700 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
                   >
-                    <Github className="w-4 h-4" aria-hidden="true" />
-                    <span>{t.nav.github}</span>
+                    <span>{t.nav.howToUse}</span>
                   </a>
                 </div>
               </div>
 
-              {/* Right Column: Hero Media Visual */}
-              <div className="lg:col-span-5">
-                <div className="relative h-64 sm:h-80 lg:h-full min-h-[280px] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-100">
+              {/* Right Column: Hero Media Visual (Desktop) */}
+              <div className="hidden lg:block lg:col-span-5">
+                <div className="relative h-full min-h-[280px] rounded-xl overflow-hidden border border-zinc-200 bg-zinc-100">
                   {!heroImgFailed ? (
                     <img
                       src={HERO_IMAGE}
@@ -219,7 +197,6 @@ export function App() {
         <ExtractorWorkspace
           lang={lang}
           inputRef={extractorInputRef}
-          onOpenSettings={() => setSettingsOpen(true)}
           onNotify={showToast}
         />
 
@@ -315,74 +292,31 @@ export function App() {
           </div>
         </section>
 
-        {/* GitHub Deployment Section */}
-        <section id="github-setup" className="py-16 border-t border-zinc-200 bg-[#FAFAFB]">
+        {/* User FAQ Section */}
+        <section id="faq" className="py-16 border-t border-zinc-200 bg-[#FAFAFB]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-              <div className="lg:col-span-6 space-y-6">
-                <div>
-                  <h2
-                    className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    {t.githubSectionHeading}
-                  </h2>
-                  <p className="mt-3 text-sm sm:text-base text-zinc-600 leading-relaxed">
-                    {t.githubSectionSub}
-                  </p>
-                </div>
+            <div className="max-w-2xl mb-10">
+              <h2
+                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
+                style={{ textWrap: 'balance' }}
+              >
+                {t.faqHeading}
+              </h2>
+              <p className="mt-2 text-base text-zinc-600">{t.faqLead}</p>
+            </div>
 
-                <div className="space-y-5">
-                  {t.githubSteps.map((gStep) => (
-                    <div
-                      key={gStep.title}
-                      className="p-5 rounded-xl bg-white border border-zinc-200 space-y-1.5"
-                    >
-                      <h3 className="font-display text-base font-semibold text-zinc-900">
-                        {gStep.title}
-                      </h3>
-                      <p className="text-sm text-zinc-600 leading-relaxed">{gStep.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-8 rounded-xl bg-zinc-900 text-zinc-100 border border-zinc-800">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-mono text-xs text-zinc-400">
-                      GitHub CLI · .github/workflows/deploy.yml
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyGitCommands}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-900 bg-white hover:bg-zinc-100 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {copiedGit ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>{t.copyCommands}</span>
-                    </button>
-                  </div>
-
-                  <pre className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs sm:text-sm font-mono text-zinc-200 overflow-x-auto leading-relaxed">
-                    <code>{GIT_COMMANDS}</code>
-                  </pre>
-                </div>
-
-                <div className="mt-6 pt-5 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-400">
-                  <span>Developer: Awasthi Pradeep</span>
-                  <button
-                    type="button"
-                    onClick={() => setSettingsOpen(true)}
-                    className="text-white underline underline-offset-4 hover:text-rose-300 cursor-pointer"
-                  >
-                    {t.apiSettingsBtn}
-                  </button>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {t.faqs.map((item) => (
+                <article
+                  key={item.q}
+                  className="p-6 rounded-xl bg-white border border-zinc-200 space-y-2"
+                >
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900">
+                    {item.q}
+                  </h3>
+                  <p className="text-sm text-zinc-600 leading-relaxed">{item.a}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -412,19 +346,12 @@ export function App() {
             <a href="#how-to-use" className="hover:text-zinc-900 whitespace-nowrap">
               {t.nav.howToUse}
             </a>
-            <a href="#github-setup" className="hover:text-zinc-900 whitespace-nowrap">
-              {t.nav.github}
+            <a href="#faq" className="hover:text-zinc-900 whitespace-nowrap">
+              {t.nav.faq}
             </a>
           </div>
         </div>
       </footer>
-
-      <ApiSettingsModal
-        open={settingsOpen}
-        lang={lang}
-        onClose={() => setSettingsOpen(false)}
-        onSaved={showToast}
-      />
 
       {toast && (
         <div

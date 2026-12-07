@@ -2,6 +2,7 @@ import type { ExtractedMediaItem, ExtractionResult, HistoryEntry, MediaKind } fr
 
 const HISTORY_STORAGE_KEY = 'instakosh_history_v1';
 const COBALT_ENDPOINT_KEY = 'instakosh_cobalt_endpoint_v1';
+const RENDER_BACKEND_KEY = 'instakosh_render_backend_v1';
 
 export function getSavedCobaltEndpoint(): string {
   try {
@@ -22,6 +23,46 @@ export function saveCobaltEndpoint(url: string): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function getSavedRenderBackendUrl(): string {
+  try {
+    return localStorage.getItem(RENDER_BACKEND_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveRenderBackendUrl(url: string): void {
+  try {
+    const trimmed = url.trim().replace(/\/+$/, '');
+    if (!trimmed) {
+      localStorage.removeItem(RENDER_BACKEND_KEY);
+    } else {
+      localStorage.setItem(RENDER_BACKEND_KEY, trimmed);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getApiBaseUrl(): string {
+  const saved = getSavedRenderBackendUrl();
+  const envUrl =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_BACKEND_URL
+      ? String(import.meta.env.VITE_BACKEND_URL).trim()
+      : '';
+  const candidate = saved || envUrl;
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore invalid URL
+  }
+  return '';
 }
 
 export function loadHistory(): HistoryEntry[] {
@@ -223,10 +264,11 @@ export async function extractInstagramFromClient(rawUrl: string): Promise<Extrac
   }
 
   const customCobalt = getSavedCobaltEndpoint();
+  const apiBase = getApiBaseUrl();
 
-  // 1. Try built-in Express backend first (when running locally or on Node server)
+  // 1. Try configured Render.com backend or same-origin Express backend
   try {
-    const res = await fetch('/api/instagram/extract', {
+    const res = await fetch(`${apiBase}/api/instagram/extract`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: rawUrl }),
@@ -238,7 +280,6 @@ export async function extractInstagramFromClient(rawUrl: string): Promise<Extrac
       if (data.ok) {
         return data;
       }
-      // If server couldn't extract (e.g. story/rate-limit) and user configured a browser Cobalt API, try it!
       if (customCobalt) {
         const cobaltRes = await extractViaClientCobalt(
           customCobalt,
@@ -250,7 +291,7 @@ export async function extractInstagramFromClient(rawUrl: string): Promise<Extrac
       return data;
     }
   } catch {
-    // Likely static hosting (GitHub Pages) where /api/* does not exist
+    // Likely static GitHub Pages without Render backend configured
   }
 
   // 2. Static GitHub Pages fallback via user-configured Cobalt endpoint
@@ -272,10 +313,8 @@ export async function extractInstagramFromClient(rawUrl: string): Promise<Extrac
     extractedVia: 'client-cobalt',
     extractedAt: new Date().toISOString(),
     errorCode: 'NETWORK_ERROR',
-    errorMessage:
-      'Static GitHub Pages mode detected without a configured API endpoint. Open "GitHub / API Settings" to connect a Cobalt-compatible extractor API, or deploy the included Express server.',
-    errorMessageMr:
-      'सध्या वेबसाइट स्टॅटिक GitHub Pages मोडवर आहे आणि API एंडपॉइंट सेट नाही. कृपया "GitHub / API सेटिंग्ज" मध्ये तुमचा Cobalt API URL जोडा किंवा Node.js सर्व्हर वापरा.',
+    errorMessage: 'Could not reach the media server right now. Please try again in a moment.',
+    errorMessageMr: 'सध्या सर्व्हरशी संपर्क होऊ शकला नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.',
   };
 }
 
@@ -283,9 +322,23 @@ export function buildProxyDownloadUrl(item: ExtractedMediaItem, via: ExtractionR
   if (via === 'client-cobalt') {
     return item.url;
   }
+  const apiBase = getApiBaseUrl();
   const params = new URLSearchParams({
     url: item.url,
     filename: item.filename,
   });
-  return `/api/instagram/proxy-download?${params.toString()}`;
+  return `${apiBase}/api/instagram/proxy-download?${params.toString()}`;
+}
+
+export function buildProxyPreviewUrl(url: string, filename: string, via: ExtractionResult['extractedVia']): string {
+  if (via === 'client-cobalt') {
+    return url;
+  }
+  const apiBase = getApiBaseUrl();
+  const params = new URLSearchParams({
+    url,
+    filename,
+    inline: '1',
+  });
+  return `${apiBase}/api/instagram/proxy-download?${params.toString()}`;
 }
