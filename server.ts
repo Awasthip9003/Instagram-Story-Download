@@ -1,0 +1,153 @@
+import dotenv from 'dotenv';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { Readable } from 'stream';
+import { fileURLToPath } from 'url';
+import {
+  extractInstagramMedia,
+  isAllowedInstagramCdnUrl,
+  sanitizeDownloadFilename,
+} from './src/server/instagramExtractor.ts';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const isProduction = process.env.NODE_ENV === 'production';
+
+async function startServer() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '32kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, service: 'InstaKosh', developer: 'Awasthi Pradeep' });
+  });
+
+  app.post('/api/instagram/extract', async (req, res) => {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
+    const result = await extractInstagramMedia(rawUrl);
+    if (!result.ok) {
+      const status =
+        result.errorCode === 'INVALID_URL' || result.errorCode === 'UNSUPPORTED_HOST' ? 400 : 422;
+      res.status(status).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
+  app.get('/api/instagram/proxy-download', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    const rawFilename = typeof req.query.filename === 'string' ? req.query.filename : 'instakosh_media';
+
+    const check = isAllowedInstagramCdnUrl(rawUrl);
+    if (!check.valid || !check.parsed) {
+      res.status(400).json({ error: 'Only verified Instagram CDN media URLs are permitted.' });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+
+    try {
+      const upstream = await fetch(check.parsed.toString(), {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Referer: 'https://www.instagram.com/',
+        },
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      if (!upstream.ok || !upstream.body) {
+        res.status(502).json({ error: 'Upstream Instagram CDN declined the download request.' });
+        return;
+      }
+
+      const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
+      if (!contentType.startsWith('video/') && !contentType.startsWith('image/')) {
+        res.status(415).json({ error: 'Unsupported media content type.' });
+        return;
+      }
+
+      const fallbackExt = contentType.startsWith('video/') ? 'mp4' : 'jpg';
+      const safeName = sanitizeDownloadFilename(rawFilename, fallbackExt);
+
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      res.setHeader('Cache-Control', 'no-store');
+
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength) {
+        res.setHeader('Content-Length', contentLength);
+      }
+
+      const nodeStream = Readable.fromWeb(
+        upstream.body as unknown as import('stream/web').ReadableStream
+      );
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).end();
+        } else {
+          res.end();
+        }
+      });
+      nodeStream.pipe(res);
+    } catch {
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Failed to stream media from Instagram CDN.' });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  // Safe JSON error handler
+  app.use(
+    (
+      err: Error,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (err instanceof SyntaxError) {
+        res.status(400).json({ error: 'Invalid JSON request payload' });
+        return;
+      }
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  );
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      const indexHtml = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+      } else {
+        res.status(404).send('Build output not found');
+      }
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`InstaKosh server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

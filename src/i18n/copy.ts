@@ -1,0 +1,238 @@
+export type Language = 'mr' | 'en';
+
+export const COPY = {
+  mr: {
+    brand: 'InstaKosh',
+    nav: {
+      downloader: 'डाउनलोडर',
+      features: 'वैशिष्ट्ये',
+      howToUse: 'वापर कसा करावा',
+      github: 'GitHub सेटअप',
+    },
+    topCta: 'लिंक पेस्ट करा',
+    heroKicker: 'इंस्टाग्राम मीडिया सेव्हर · डेव्हलपर: Awasthi Pradeep',
+    heroTitle: 'इंस्टाग्राम व्हिडिओ, स्टोरी आणि फोटो काही सेकंदांत डाउनलोड करा.',
+    heroSubtitle:
+      'फक्त इंस्टाग्राम रील, पोस्ट, स्टोरी किंवा प्रोफाइलची लिंक कॉपी करा आणि येथे पेस्ट करा. थेट मोबाईल किंवा कॉम्प्युटरवर HD क्वालिटीमध्ये सेव्ह करा.',
+    tabs: {
+      all: 'सर्व लिंक',
+      video: 'रील्स / व्हिडिओ',
+      story: 'स्टोरी',
+      photo: 'फोटो',
+    },
+    placeholders: {
+      all: 'https://www.instagram.com/reel/... किंवा पोस्ट / स्टोरी लिंक पेस्ट करा',
+      video: 'https://www.instagram.com/reel/... किंवा /tv/... व्हिडिओ लिंक पेस्ट करा',
+      story: 'https://www.instagram.com/stories/username/... लिंक पेस्ट करा',
+      photo: 'https://www.instagram.com/p/... फोटो किंवा कॅरोसेल लिंक पेस्ट करा',
+    },
+    pasteBtn: 'पेस्ट करा',
+    clearBtn: 'साफ करा',
+    downloadAction: 'मीडिया डाउनलोड करा',
+    extracting: 'लिंक तपासत आहे...',
+    sampleHint: 'उदाहरण लिंक फॉरमॅट:',
+    apiSettingsBtn: 'GitHub / API सेटिंग्ज',
+    resultsHeading: 'डाउनलोडसाठी तयार मीडिया',
+    downloadFile: 'डिव्हाइसवर सेव्ह करा',
+    openOriginal: 'नवीन टॅबमध्ये उघडा',
+    copyMediaUrl: 'मीडिया लिंक कॉपी करा',
+    copiedToast: 'क्लिपबोर्डवर कॉपी केले',
+    clipboardDenied: 'क्लिपबोर्ड परवानगी नाही. कृपया बॉक्समध्ये स्वतः लिंक पेस्ट करा (Ctrl+V).',
+    historyTitle: 'अलीकडील डाउनलोड्स',
+    clearHistory: 'इतिहास साफ करा',
+    emptyHistory: 'तुम्ही डाउनलोड केलेल्या लिंक येथे दिसतील.',
+    featuresHeading: 'InstaKosh का वापरावे?',
+    featuresLead: 'कोणतेही लॉगिन किंवा जाहिरातींशिवाय स्वच्छ आणि वेगवान डाउनलोड अनुभव.',
+    features: [
+      {
+        num: '01.',
+        title: 'Reels आणि HD व्हिडिओ',
+        desc: 'इंस्टाग्राम रील्स आणि IGTV व्हिडिओ मूळ MP4 फॉरमॅटमध्ये आवाजासह थेट सेव्ह करा.',
+        meta: 'MP4 · 1080p पर्यंत',
+      },
+      {
+        num: '02.',
+        title: 'Stories आणि Highlights',
+        desc: '२४ तासांत गायब होणाऱ्या स्टोरीज आणि हायलाइट्स लिंक किंवा युझरनेमद्वारे सेव्ह करा.',
+        meta: 'फोटो आणि व्हिडिओ स्टोरी',
+      },
+      {
+        num: '03.',
+        title: 'फोटो आणि कॅरोसेल पोस्ट',
+        desc: 'एकाच पोस्टमधील सर्व स्लाइड्सचे फोटो व व्हिडिओ एका क्लिकवर वेगवेगळे डाउनलोड करा.',
+        meta: 'JPG · मूळ रिझोल्यूशन',
+      },
+      {
+        num: '04.',
+        title: 'GitHub Pages वर सहज चालते',
+        desc: 'संपूर्ण कोड GitHub Actions सह तयार आहे. तुम्ही स्वतःच्या GitHub अकाउंटवर मोफत होस्ट करू शकता.',
+        meta: 'Open Source · GitHub Ready',
+      },
+    ],
+    howToHeading: 'फक्त तीन सोप्या पायऱ्यांत वापर करा',
+    howToSteps: [
+      {
+        num: '01.',
+        title: 'इंस्टाग्राम लिंक कॉपी करा',
+        desc: 'इंस्टाग्राम ॲप उघडा, तुम्हाला हव्या असलेल्या रील, फोटो किंवा स्टोरीच्या शेअर बटणावर क्लिक करून "Copy Link" निवडा.',
+      },
+      {
+        num: '02.',
+        title: 'InstaKosh मध्ये पेस्ट करा',
+        desc: 'वरील बॉक्समधील "पेस्ट करा" बटण दाबा आणि "मीडिया डाउनलोड करा" वर क्लिक करा.',
+      },
+      {
+        num: '03.',
+        title: 'HD क्वालिटीमध्ये सेव्ह करा',
+        desc: 'प्रीव्ह्यू तपासा आणि "डिव्हाइसवर सेव्ह करा" बटणावर क्लिक करून थेट गॅलरीमध्ये डाउनलोड करा.',
+      },
+    ],
+    githubSectionHeading: 'GitHub च्या माध्यमातून वेबसाइट कशी चालवायची?',
+    githubSectionSub:
+      'हा प्रोजेक्ट थेट GitHub Pages वर स्टॅटिक वेबसाइट म्हणून आणि पूर्ण Node.js सर्व्हरसह (Render / Vercel / Local) दोन्ही प्रकारे चालण्यासाठी बनवला आहे.',
+    githubSteps: [
+      {
+        title: 'पायरी १: GitHub Repository मध्ये कोड अपलोड करा',
+        desc: 'तुमच्या संगणकावर खालील कमांड्स चालवून हा प्रोजेक्ट तुमच्या GitHub रिपॉझिटरीवर पुश करा.',
+      },
+      {
+        title: 'पायरी २: GitHub Pages चालू करा',
+        desc: 'GitHub रिपॉझिटरीमध्ये Settings → Pages → Source मध्ये "GitHub Actions" निवडा. यात .github/workflows/deploy.yml आधीच सेट केलेले आहे.',
+      },
+      {
+        title: 'पायरी ३: Story / Live Extraction साठी API जोडा',
+        desc: 'GitHub Pages फक्त स्टॅटिक होस्टिंग देते. पूर्ण प्रॉक्सी डाउनलोडसाठी तुम्ही Node.js सर्व्हर Render/Railway वर होस्ट करून किंवा वरच्या "GitHub / API सेटिंग्ज" मधून तुमचा Cobalt API URL जोडू शकता.',
+      },
+    ],
+    copyCommands: 'कमांड्स कॉपी करा',
+    footerCredit: 'डेव्हलपर: Awasthi Pradeep · सर्व हक्क राखीव',
+    footerNote: 'फक्त वैयक्तिक बॅकअप आणि सार्वजनिक इंस्टाग्राम सामग्रीसाठी वापरा. क्रिएटर्सच्या कॉपीराइटचा आदर करा.',
+    settingsModal: {
+      title: 'GitHub Pages आणि API सेटिंग्ज',
+      subtitle:
+        'जर तुम्ही ही वेबसाइट GitHub Pages वर स्टॅटिक होस्ट केली असेल, तर येथे तुमचा स्वतःचा Cobalt-सुसंगत Extractor API URL टाका (किंवा स्थानिक Node सर्व्हरसाठी रिकामा ठेवा).',
+      label: 'Cobalt / Extractor API URL (ऐच्छिक)',
+      placeholder: 'https://your-cobalt-instance.example.com/',
+      save: 'सेव्ह करा',
+      reset: 'रीसेट करा',
+      close: 'बंद करा',
+    },
+  },
+  en: {
+    brand: 'InstaKosh',
+    nav: {
+      downloader: 'Downloader',
+      features: 'Features',
+      howToUse: 'How to Use',
+      github: 'GitHub Setup',
+    },
+    topCta: 'Paste Link',
+    heroKicker: 'Instagram Media Saver · Developer: Awasthi Pradeep',
+    heroTitle: 'Download Instagram videos, stories, and photos in seconds.',
+    heroSubtitle:
+      'Copy any Instagram Reel, Post, Story, or Profile link and paste it below. Preview and save original-quality MP4 videos and JPG photos directly to your device.',
+    tabs: {
+      all: 'All Links',
+      video: 'Reels & Video',
+      story: 'Stories',
+      photo: 'Photos',
+    },
+    placeholders: {
+      all: 'Paste https://www.instagram.com/reel/... or any post / story link',
+      video: 'Paste https://www.instagram.com/reel/... or /tv/... video link',
+      story: 'Paste https://www.instagram.com/stories/username/... link',
+      photo: 'Paste https://www.instagram.com/p/... photo or carousel link',
+    },
+    pasteBtn: 'Paste',
+    clearBtn: 'Clear',
+    downloadAction: 'Fetch Media',
+    extracting: 'Fetching media...',
+    sampleHint: 'Supported link formats:',
+    apiSettingsBtn: 'GitHub / API Settings',
+    resultsHeading: 'Ready to Download',
+    downloadFile: 'Save to Device',
+    openOriginal: 'Open Original',
+    copyMediaUrl: 'Copy Media URL',
+    copiedToast: 'Copied to clipboard',
+    clipboardDenied: 'Clipboard access blocked. Paste manually in the box (Ctrl+V).',
+    historyTitle: 'Recent Extractions',
+    clearHistory: 'Clear History',
+    emptyHistory: 'Your recently fetched Instagram links will appear here.',
+    featuresHeading: 'Built for clean, fast Instagram saving',
+    featuresLead: 'Zero clutter, no login walls, and ready to deploy straight from your GitHub repository.',
+    features: [
+      {
+        num: '01.',
+        title: 'Reels & HD Video',
+        desc: 'Save Instagram Reels and IGTV clips in clean MP4 format with original audio intact.',
+        meta: 'MP4 · Up to 1080p',
+      },
+      {
+        num: '02.',
+        title: 'Stories & Highlights',
+        desc: 'Fetch active 24-hour stories and highlights using a story URL or username.',
+        meta: 'Photo & Video Stories',
+      },
+      {
+        num: '03.',
+        title: 'Photos & Carousels',
+        desc: 'Extract every slide from multi-photo carousel posts at full original resolution.',
+        meta: 'JPG · Full Resolution',
+      },
+      {
+        num: '04.',
+        title: 'GitHub Pages Ready',
+        desc: 'Pre-configured with Vite relative base paths and a GitHub Actions workflow for one-push deployment.',
+        meta: 'Open Source · GitHub Actions',
+      },
+    ],
+    howToHeading: 'Three steps from link to gallery',
+    howToSteps: [
+      {
+        num: '01.',
+        title: 'Copy the Instagram link',
+        desc: 'Open Instagram on mobile or desktop, tap Share on any Reel, Photo, or Story, and choose Copy Link.',
+      },
+      {
+        num: '02.',
+        title: 'Paste into InstaKosh',
+        desc: 'Click Paste in the extractor bar above and select Fetch Media to inspect the downloadable files.',
+      },
+      {
+        num: '03.',
+        title: 'Save in original quality',
+        desc: 'Preview the video or image right in the browser and click Save to Device to download immediately.',
+      },
+    ],
+    githubSectionHeading: 'Run InstaKosh directly via GitHub',
+    githubSectionSub:
+      'Designed to deploy statically to GitHub Pages out of the box, with full Express proxy support when hosted on Node.js (Render, Railway, or locally).',
+    githubSteps: [
+      {
+        title: 'Step 1: Push code to your GitHub repository',
+        desc: 'Run these Git commands from the project root to publish InstaKosh to your GitHub account.',
+      },
+      {
+        title: 'Step 2: Enable GitHub Pages',
+        desc: 'Open Repository Settings → Pages → Source and choose "GitHub Actions". The included .github/workflows/deploy.yml builds and deploys automatically.',
+      },
+      {
+        title: 'Step 3: Connect API for Stories & Static Pages',
+        desc: 'Because GitHub Pages serves static files only, connect your own Cobalt-compatible API URL in "GitHub / API Settings" above or deploy the Node backend for direct proxy downloads.',
+      },
+    ],
+    copyCommands: 'Copy Commands',
+    footerCredit: 'Developed by Awasthi Pradeep · All Rights Reserved',
+    footerNote: 'Intended for personal backups of public Instagram media. Always respect creator rights.',
+    settingsModal: {
+      title: 'GitHub Pages & Extractor API Settings',
+      subtitle:
+        'When hosting statically on GitHub Pages, optionally set a CORS-enabled Cobalt-compatible API URL here. Leave empty when using the built-in Node.js backend.',
+      label: 'Custom Cobalt API Endpoint (Optional)',
+      placeholder: 'https://your-cobalt-instance.example.com/',
+      save: 'Save Settings',
+      reset: 'Reset',
+      close: 'Close',
+    },
+  },
+} as const;
