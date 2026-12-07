@@ -9,8 +9,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { CustomCursor } from './components/CustomCursor';
 import { DeveloperProfileModal } from './components/DeveloperProfileModal';
 import { ExtractorWorkspace } from './components/ExtractorWorkspace';
+import { HeroParticleCanvas } from './components/HeroParticleCanvas';
 import { COPY, type Language } from './i18n/copy';
 
 const HERO_IMAGE = '/src/assets/images/hero_media_studio_1796624731605.jpg';
@@ -56,6 +58,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <CustomCursor />
       <div id="top" className="min-h-screen flex flex-col bg-[#FAF9F7] text-[#111827]">
         {/* Animated Accent Hairline + Strict 3-Zone Top Bar */}
         <header className="sticky top-0 z-40 bg-[#FAF9F7]/90 backdrop-blur-md border-b border-zinc-200/80">
@@ -132,12 +135,13 @@ export function App() {
         </header>
 
         <main className="flex-1">
-          {/* Studio Hero Split */}
+          {/* Studio Hero Split with Particle Canvas & 3D Floating Card */}
           <section className="relative overflow-hidden py-7 sm:py-11 lg:py-16">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 studio-grid-bg opacity-65 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_80%)]"
+              className="pointer-events-none absolute inset-0 studio-grid-bg opacity-55 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_80%)]"
             />
+            <HeroParticleCanvas />
             <motion.div
               aria-hidden="true"
               animate={{ x: [0, 22, 0], y: [0, -12, 0] }}
@@ -202,7 +206,7 @@ export function App() {
                     </div>
 
                     <h1
-                      className="font-display font-bold tracking-tight text-zinc-900 leading-[1.12]"
+                      className="hero-gradient-text font-display font-bold tracking-tight leading-[1.14]"
                       style={{
                         fontSize: 'clamp(1.85rem, 4.1vw, 3.55rem)',
                         textWrap: 'balance',
@@ -240,14 +244,18 @@ export function App() {
                   </div>
                 </motion.div>
 
-                {/* Right Column: Hero Studio Frame (Desktop) */}
+                {/* Right Column: 3D Floating Hero Studio Frame + Orbital Ring (Desktop) */}
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.97 }}
+                  initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.35, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="hidden lg:block lg:col-span-5"
+                  className="hidden lg:block lg:col-span-5 relative"
                 >
-                  <div className="group relative h-full min-h-[300px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-900 shadow-[0_20px_50px_-20px_rgba(24,24,27,0.22)]">
+                  <div
+                    aria-hidden="true"
+                    className="orbital-ring pointer-events-none absolute top-1/2 left-1/2 w-[23rem] h-[23rem] rounded-full border border-dashed border-rose-400/35"
+                  />
+                  <div className="hero-card-3d group relative h-full min-h-[300px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-900 shadow-[0_24px_60px_-20px_rgba(225,29,72,0.28)]">
                     {!heroImgFailed ? (
                       <img
                         src={HERO_IMAGE}
