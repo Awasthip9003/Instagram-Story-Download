@@ -11,7 +11,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { CustomCursor } from './components/CustomCursor';
 import { DeveloperProfileModal } from './components/DeveloperProfileModal';
-import { ExtractorWorkspace } from './components/ExtractorWorkspace';
+import { ExtractorWorkspace, type ExtractorWorkspaceHandle } from './components/ExtractorWorkspace';
 import { HeroParticleCanvas } from './components/HeroParticleCanvas';
 import { COPY, type Language } from './i18n/copy';
 
@@ -27,7 +27,7 @@ export function App() {
   const [workflowImgFailed, setWorkflowImgFailed] = useState(false);
   const [developerModalOpen, setDeveloperModalOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
-  const extractorInputRef = useRef<HTMLInputElement | null>(null);
+  const extractorRef = useRef<ExtractorWorkspaceHandle | null>(null);
 
   const t = COPY[lang];
 
@@ -39,21 +39,8 @@ export function App() {
   };
 
   const handleTopCta = async () => {
+    await extractorRef.current?.pasteAndFetch();
     document.getElementById('downloader')?.scrollIntoView({ behavior: 'smooth' });
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text && extractorInputRef.current) {
-        const nativeSetter = Object.getOwnPropertyDescriptor(
-          window.HTMLInputElement.prototype,
-          'value'
-        )?.set;
-        nativeSetter?.call(extractorInputRef.current, text.trim());
-        extractorInputRef.current.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    } catch {
-      // Clipboard access requires explicit focus; still focus input
-    }
-    window.setTimeout(() => extractorInputRef.current?.focus(), 250);
   };
 
   return (
@@ -283,8 +270,8 @@ export function App() {
 
           {/* Interactive Instagram Downloader Workspace */}
           <ExtractorWorkspace
+            ref={extractorRef}
             lang={lang}
-            inputRef={extractorInputRef}
             onNotify={showToast}
           />
 

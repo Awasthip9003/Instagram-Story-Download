@@ -108,6 +108,19 @@ export function clearHistoryStorage(): HistoryEntry[] {
   return [];
 }
 
+export function extractInstagramUrlFromText(rawText: string): string {
+  const trimmed = rawText.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(
+    /(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"')]+/i
+  );
+  if (match) {
+    const found = match[0].replace(/[.,!?;:]+$/, '');
+    return /^https?:\/\//i.test(found) ? found : `https://${found}`;
+  }
+  return trimmed;
+}
+
 export function validateInstagramInputClient(rawInput: string): {
   valid: boolean;
   normalized?: string;
