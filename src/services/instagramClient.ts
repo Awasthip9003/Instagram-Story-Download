@@ -109,16 +109,31 @@ export function clearHistoryStorage(): HistoryEntry[] {
 }
 
 export function extractInstagramUrlFromText(rawText: string): string {
-  const trimmed = rawText.trim();
-  if (!trimmed) return '';
-  const match = trimmed.match(
-    /(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"')]+/i
+  const cleanedRaw = rawText.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+  if (!cleanedRaw) return '';
+
+  const match = cleanedRaw.match(
+    /(?:https?:\/\/)?(?:www\.|m\.|web\.|l\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"')]+/i
   );
   if (match) {
-    const found = match[0].replace(/[.,!?;:]+$/, '');
-    return /^https?:\/\//i.test(found) ? found : `https://${found}`;
+    let found = match[0].replace(/[.,!?;:]+$/, '');
+    if (!/^https?:\/\//i.test(found)) {
+      found = `https://${found}`;
+    }
+    try {
+      const parsed = new URL(found);
+      if (parsed.hostname.toLowerCase() === 'l.instagram.com') {
+        const inner = parsed.searchParams.get('u');
+        if (inner && /(?:instagram\.com|instagr\.am)/i.test(inner)) {
+          return inner;
+        }
+      }
+    } catch {
+      // Ignore URL parse error
+    }
+    return found;
   }
-  return trimmed;
+  return cleanedRaw;
 }
 
 export function validateInstagramInputClient(rawInput: string): {
@@ -128,7 +143,7 @@ export function validateInstagramInputClient(rawInput: string): {
   errorMr?: string;
   errorEn?: string;
 } {
-  const trimmed = rawInput.trim();
+  const trimmed = rawInput.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
   if (!trimmed) {
     return {
       valid: false,
@@ -148,7 +163,7 @@ export function validateInstagramInputClient(rawInput: string): {
 
   let candidate = trimmed;
   if (!/^https?:\/\//i.test(candidate)) {
-    if (/^(www\.)?(instagram\.com|instagr\.am)\//i.test(candidate)) {
+    if (/^(www\.|m\.|web\.)?(instagram\.com|instagr\.am)\//i.test(candidate)) {
       candidate = `https://${candidate}`;
     } else {
       return {
@@ -163,9 +178,27 @@ export function validateInstagramInputClient(rawInput: string): {
     const parsed = new URL(candidate);
     const host = parsed.hostname.toLowerCase();
     if (
-      !['instagram.com', 'www.instagram.com', 'm.instagram.com', 'instagr.am', 'www.instagr.am'].includes(
-        host
-      )
+      host.includes('onrender.com') ||
+      host.includes('github.io') ||
+      host.includes('run.app')
+    ) {
+      return {
+        valid: false,
+        errorMr:
+          'तुम्ही वेबसाइटचीच लिंक पेस्ट केली आहे! कृपया Instagram अ‍ॅपमधून Reel, Post किंवा Story ची लिंक कॉपी करून येथे पेस्ट करा.',
+        errorEn:
+          'It looks like you pasted this app URL. Please copy a Reel, Post, or Story link from Instagram and paste it here.',
+      };
+    }
+    if (
+      ![
+        'instagram.com',
+        'www.instagram.com',
+        'm.instagram.com',
+        'web.instagram.com',
+        'instagr.am',
+        'www.instagr.am',
+      ].includes(host)
     ) {
       return {
         valid: false,

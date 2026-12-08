@@ -53,6 +53,7 @@ export const ExtractorWorkspace = forwardRef<ExtractorWorkspaceHandle, Extractor
     const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+    const [failedHistoryThumbs, setFailedHistoryThumbs] = useState<Record<string, boolean>>({});
     const [clipboardHelp, setClipboardHelp] = useState<string | null>(null);
     const localInputRef = useRef<HTMLInputElement | null>(null);
     const resultsRef = useRef<HTMLDivElement | null>(null);
@@ -587,7 +588,7 @@ export const ExtractorWorkspace = forwardRef<ExtractorWorkspaceHandle, Extractor
                     className="flex items-center gap-3 p-3 text-left border border-zinc-200 rounded-xl bg-zinc-50/70 hover:bg-white hover:border-zinc-300 hover:shadow-sm transition-colors cursor-pointer min-w-0"
                   >
                     <div className="w-11 h-11 rounded-md bg-zinc-200 overflow-hidden shrink-0 flex items-center justify-center text-zinc-500">
-                      {entry.thumbnailUrl ? (
+                      {entry.thumbnailUrl && !failedHistoryThumbs[entry.id] ? (
                         <img
                           src={buildProxyPreviewUrl(
                             entry.thumbnailUrl,
@@ -596,6 +597,9 @@ export const ExtractorWorkspace = forwardRef<ExtractorWorkspaceHandle, Extractor
                           )}
                           alt={entry.authorHandle || entry.kind}
                           referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedHistoryThumbs((prev) => ({ ...prev, [entry.id]: true }))
+                          }
                           className="w-full h-full object-cover"
                         />
                       ) : (
