@@ -29,10 +29,18 @@ const APPLEBOT_USER_AGENT =
 const CRAWLER_USER_AGENT =
   'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
 
+const BINGBOT_USER_AGENT =
+  'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)';
+
+const DUCKDUCKBOT_USER_AGENT =
+  'DuckDuckBot/1.0; (+http://duckduckgo.com/duckduckbot.html)';
+
 const BOT_HTML_USER_AGENTS = [
   GOOGLEBOT_USER_AGENT,
   APPLEBOT_USER_AGENT,
   CRAWLER_USER_AGENT,
+  BINGBOT_USER_AGENT,
+  DUCKDUCKBOT_USER_AGENT,
   GOOGLEBOT_MOBILE_USER_AGENT,
 ] as const;
 
@@ -660,33 +668,38 @@ async function tryBotHtmlPolarisExtraction(
 ): Promise<ExtractionResult | null> {
   if (!target.shortcode) return null;
 
-  const candidateUrls = [target.normalizedUrl];
-  if (target.kind === 'reel' || target.kind === 'video') {
-    candidateUrls.push(`https://www.instagram.com/p/${encodeURIComponent(target.shortcode)}/`);
+  const attemptFetch = async (pageUrl: string, ua: string): Promise<ExtractionResult | null> => {
+    try {
+      const response = await fetchWithTimeout(
+        pageUrl,
+        {
+          headers: {
+            'User-Agent': ua,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+            ...buildCookieHeader(),
+          },
+        },
+        5500
+      );
+      if (!response.ok) return null;
+      const html = await response.text();
+      return parsePolarisHtml(html, target);
+    } catch {
+      return null;
+    }
+  };
+
+  for (const ua of BOT_HTML_USER_AGENTS) {
+    const res = await attemptFetch(target.normalizedUrl, ua);
+    if (res) return res;
   }
 
-  for (const pageUrl of candidateUrls) {
-    for (const ua of BOT_HTML_USER_AGENTS) {
-      try {
-        const response = await fetchWithTimeout(
-          pageUrl,
-          {
-            headers: {
-              'User-Agent': ua,
-              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              'Accept-Language': 'en-US,en;q=0.9',
-              ...buildCookieHeader(),
-            },
-          },
-          8500
-        );
-        if (!response.ok) continue;
-        const html = await response.text();
-        const parsed = parsePolarisHtml(html, target);
-        if (parsed) return parsed;
-      } catch {
-        // Try next user-agent or URL
-      }
+  if (target.kind === 'reel' || target.kind === 'video') {
+    const postUrl = `https://www.instagram.com/p/${encodeURIComponent(target.shortcode)}/`;
+    for (const ua of [GOOGLEBOT_USER_AGENT, BINGBOT_USER_AGENT]) {
+      const res = await attemptFetch(postUrl, ua);
+      if (res) return res;
     }
   }
 
