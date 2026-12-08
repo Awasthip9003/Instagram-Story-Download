@@ -16,7 +16,11 @@ import { HeroParticleCanvas } from './components/HeroParticleCanvas';
 import { COPY, type Language } from './i18n/copy';
 
 const HERO_IMAGE = '/src/assets/images/hero_media_studio_1796624731605.jpg';
-const WORKFLOW_IMAGE = '/src/assets/images/feature_mobile_workflow_1796624731685.jpg';
+const STEP_IMAGES = [
+  '/src/assets/images/step_copy_instagram_link_1796706662429.jpg',
+  '/src/assets/images/step_paste_instakosh_box_1796706663114.jpg',
+  '/src/assets/images/step_save_hd_gallery_1796706662836.jpg',
+] as const;
 
 const FEATURE_ICONS = [Film, Clock, Images, ShieldCheck] as const;
 
@@ -24,7 +28,7 @@ export function App() {
   const [lang, setLang] = useState<Language>('mr');
   const [toast, setToast] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [workflowImgFailed, setWorkflowImgFailed] = useState(false);
+  const [failedStepImgs, setFailedStepImgs] = useState<Record<number, boolean>>({});
   const [developerModalOpen, setDeveloperModalOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const extractorRef = useRef<ExtractorWorkspaceHandle | null>(null);
@@ -370,74 +374,76 @@ export function App() {
             </div>
           </section>
 
-          {/* How To Use */}
+          {/* Visual Step-by-Step How To Use Guide */}
           <section id="how-to-use" className="py-16 border-t border-zinc-200 bg-white">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-                <motion.div
-                  initial={{ opacity: 0, x: -16 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.35 }}
-                  className="lg:col-span-5"
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.3 }}
+                className="max-w-2xl mb-10"
+              >
+                <h2
+                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900"
+                  style={{ textWrap: 'balance' }}
                 >
-                  <div className="group relative h-64 sm:h-80 lg:h-full min-h-[280px] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 shadow-sm">
-                    {!workflowImgFailed ? (
-                      <img
-                        src={WORKFLOW_IMAGE}
-                        alt="Mobile workflow for saving Instagram media"
-                        referrerPolicy="no-referrer"
-                        onError={() => setWorkflowImgFailed(true)}
-                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-sm text-zinc-500">
-                        InstaKosh Workflow
+                  {t.howToHeading}
+                </h2>
+                <p className="mt-2 text-base text-zinc-600">{t.howToLead}</p>
+              </motion.div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {t.howToSteps.map((step, idx) => {
+                  const stepImg = STEP_IMAGES[idx];
+                  const imgBroken = failedStepImgs[idx];
+                  return (
+                    <motion.article
+                      key={step.num}
+                      initial={{ opacity: 0, y: 16 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{ duration: 0.3, delay: idx * 0.08 }}
+                      whileHover={{ y: -4 }}
+                      className="group rounded-2xl border border-zinc-200 bg-[#FAF9F7] overflow-hidden flex flex-col shadow-xs hover:border-zinc-300 hover:shadow-[0_16px_36px_-16px_rgba(24,24,27,0.14)] transition-all"
+                    >
+                      <div className="relative aspect-[4/3] bg-zinc-100 overflow-hidden border-b border-zinc-200">
+                        {!imgBroken ? (
+                          <img
+                            src={stepImg}
+                            alt={step.title}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedStepImgs((prev) => ({ ...prev, [idx]: true }))
+                            }
+                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-zinc-500">
+                            <span className="font-mono text-lg font-semibold text-[#E11D48]">
+                              {step.num}
+                            </span>
+                            <span className="text-sm font-medium text-zinc-700 mt-1">
+                              {step.title}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-zinc-950/80 via-zinc-950/30 to-transparent text-white">
-                      <p className="font-mono text-xs text-zinc-200 transition-transform duration-300 group-hover:translate-x-1">
-                        Copy · Paste · Save HD
-                      </p>
-                    </div>
-                  </div>
-                </motion.div>
 
-                <div className="lg:col-span-7 flex flex-col justify-center">
-                  <motion.h2
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ duration: 0.3 }}
-                    className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 mb-8"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    {t.howToHeading}
-                  </motion.h2>
-
-                  <div className="divide-y divide-zinc-200 border-t border-b border-zinc-200">
-                    {t.howToSteps.map((step, idx) => (
-                      <motion.div
-                        key={step.num}
-                        initial={{ opacity: 0, x: 18 }}
-                        whileInView={{ opacity: 1, x: 0 }}
-                        viewport={{ once: true, amount: 0.2 }}
-                        transition={{ duration: 0.3, delay: idx * 0.08 }}
-                        className="group py-5 flex items-start gap-4 sm:gap-5"
-                      >
-                        <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-rose-50 border border-rose-100 font-mono text-xs font-semibold text-[#E11D48] tabular-nums shrink-0 mt-0.5 transition-all duration-200 group-hover:bg-[#E11D48] group-hover:text-white group-hover:scale-105">
-                          {step.num.replace('.', '')}
-                        </span>
-                        <div className="space-y-1">
+                      <div className="p-5 sm:p-6 flex-1 flex flex-col gap-2.5 bg-white">
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 border border-rose-100 font-mono text-xs font-semibold text-[#E11D48] tabular-nums shrink-0 transition-colors duration-200 group-hover:bg-[#E11D48] group-hover:text-white">
+                            {step.num.replace('.', '')}
+                          </span>
                           <h3 className="font-display text-base sm:text-lg font-semibold text-zinc-900">
                             {step.title}
                           </h3>
-                          <p className="text-sm text-zinc-600 leading-relaxed">{step.desc}</p>
                         </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
+                        <p className="text-sm text-zinc-600 leading-relaxed">{step.desc}</p>
+                      </div>
+                    </motion.article>
+                  );
+                })}
               </div>
             </div>
           </section>

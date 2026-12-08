@@ -76,6 +76,7 @@ export const COPY = {
       },
     ],
     howToHeading: 'फक्त तीन सोप्या पायऱ्यांत वापर करा',
+    howToLead: 'इंस्टाग्रामवरून लिंक कशी कॉपी करावी आणि InstaKosh मध्ये कुठे पेस्ट करावी ते खालील चित्रांत पहा.',
     howToSteps: [
       {
         num: '01.',
@@ -205,6 +206,7 @@ export const COPY = {
       },
     ],
     howToHeading: 'Three steps from link to gallery',
+    howToLead: 'Follow this quick visual guide to copy a link from Instagram and paste it into InstaKosh.',
     howToSteps: [
       {
         num: '01.',
