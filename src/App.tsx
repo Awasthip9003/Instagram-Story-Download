@@ -13,6 +13,8 @@ import { CustomCursor } from './components/CustomCursor';
 import { DeveloperProfileModal } from './components/DeveloperProfileModal';
 import { ExtractorWorkspace, type ExtractorWorkspaceHandle } from './components/ExtractorWorkspace';
 import { HeroParticleCanvas } from './components/HeroParticleCanvas';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { COPY, type Language } from './i18n/copy';
 
 const HERO_IMAGE = '/src/assets/images/hero_media_studio_1796624731605.jpg';
@@ -102,7 +104,12 @@ export function App() {
               </button>
             </nav>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <PWAInstallButton
+                lang={lang}
+                variant="header"
+                onInstalled={() => showToast(t.pwa.installedToast)}
+              />
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
@@ -232,6 +239,11 @@ export function App() {
                     >
                       <span>{t.nav.howToUse}</span>
                     </motion.a>
+                    <PWAInstallButton
+                      lang={lang}
+                      variant="hero"
+                      onInstalled={() => showToast(t.pwa.installedToast)}
+                    />
                   </div>
                 </motion.div>
 
@@ -561,6 +573,8 @@ export function App() {
           onClose={() => setDeveloperModalOpen(false)}
           onNotify={showToast}
         />
+
+        <OfflineIndicator lang={lang} />
 
         <AnimatePresence>
           {toast && (

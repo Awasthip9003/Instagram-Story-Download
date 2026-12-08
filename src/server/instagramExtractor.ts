@@ -20,8 +20,21 @@ const DESKTOP_USER_AGENT =
 const GOOGLEBOT_USER_AGENT =
   'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
+const GOOGLEBOT_MOBILE_USER_AGENT =
+  'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+
+const APPLEBOT_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)';
+
 const CRAWLER_USER_AGENT =
   'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+
+const BOT_HTML_USER_AGENTS = [
+  GOOGLEBOT_USER_AGENT,
+  APPLEBOT_USER_AGENT,
+  CRAWLER_USER_AGENT,
+  GOOGLEBOT_MOBILE_USER_AGENT,
+] as const;
 
 interface ParsedInstagramTarget {
   normalizedUrl: string;
@@ -202,6 +215,47 @@ export function parseInstagramUrl(rawInput: string): {
     };
   }
 
+  // Support profile-scoped post/reel URLs: instagram.com/<username>/reel/<shortcode>/ or /<username>/p/<shortcode>/
+  if (
+    segments[0] !== 'share' &&
+    second &&
+    third &&
+    ['reel', 'reels', 'p', 'tv'].includes(second.toLowerCase())
+  ) {
+    const mediaSeg = second.toLowerCase();
+    if (mediaSeg === 'reel' || mediaSeg === 'reels') {
+      return {
+        ok: true,
+        target: {
+          normalizedUrl: `https://www.instagram.com/reel/${third}/`,
+          kind: 'reel',
+          shortcode: third,
+          username: cleanSegments[0],
+        },
+      };
+    }
+    if (mediaSeg === 'tv') {
+      return {
+        ok: true,
+        target: {
+          normalizedUrl: `https://www.instagram.com/tv/${third}/`,
+          kind: 'video',
+          shortcode: third,
+          username: cleanSegments[0],
+        },
+      };
+    }
+    return {
+      ok: true,
+      target: {
+        normalizedUrl: `https://www.instagram.com/p/${third}/`,
+        kind: 'photo',
+        shortcode: third,
+        username: cleanSegments[0],
+      },
+    };
+  }
+
   if (first === 'stories' && second) {
     if (second.toLowerCase() === 'highlights' && third) {
       return {
@@ -250,6 +304,14 @@ export function parseInstagramUrl(rawInput: string): {
 
 function decodeHtmlEntities(str: string): string {
   return str
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    })
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
@@ -354,35 +416,115 @@ function pickBestCandidateUrl(
   return valid[0];
 }
 
-async function tryGooglebotWebExtraction(
+function shortcodeToMediaId(shortcode: string): string | null {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let id = 0n;
+  for (const ch of shortcode) {
+    const idx = alphabet.indexOf(ch);
+    if (idx < 0) return null;
+    id = id * 64n + BigInt(idx);
+  }
+  return id > 0n ? id.toString() : null;
+}
+
+async function resolveShareOrShortUrl(rawUrl: string): Promise<string> {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return rawUrl;
+
+  let currentUrl: URL;
+  try {
+    currentUrl = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  } catch {
+    return rawUrl;
+  }
+
+  const host = currentUrl.hostname.toLowerCase();
+  const isSharePath = /^\/share\//i.test(currentUrl.pathname);
+  const isShortHost = host === 'instagr.am' || host === 'www.instagr.am';
+  if (!isSharePath && !isShortHost) {
+    return rawUrl;
+  }
+
+  for (let hop = 0; hop < 5; hop++) {
+    const hopHost = currentUrl.hostname.toLowerCase();
+    if (isIpv4OrPrivateHost(hopHost) || !ALLOWED_IG_HOSTS.has(hopHost)) {
+      break;
+    }
+
+    try {
+      const res = await fetchWithTimeout(
+        currentUrl.toString(),
+        {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent': DESKTOP_USER_AGENT,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+            ...buildCookieHeader(),
+          },
+        },
+        7000
+      );
+
+      const location = res.headers.get('location');
+      if (location && res.status >= 300 && res.status < 400) {
+        const nextUrl = new URL(location, currentUrl);
+        if (ALLOWED_IG_HOSTS.has(nextUrl.hostname.toLowerCase())) {
+          currentUrl = nextUrl;
+          if (!/^\/share\//i.test(currentUrl.pathname) && !currentUrl.pathname.startsWith('/accounts/login')) {
+            return currentUrl.toString();
+          }
+          continue;
+        }
+        break;
+      }
+
+      if (res.ok) {
+        const html = await res.text();
+        const canonicalMatch =
+          html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+          html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
+        if (canonicalMatch?.[1]) {
+          const decoded = decodeHtmlEntities(canonicalMatch[1]);
+          const parsedCanonical = new URL(decoded, currentUrl);
+          if (
+            ALLOWED_IG_HOSTS.has(parsedCanonical.hostname.toLowerCase()) &&
+            !/^\/share\//i.test(parsedCanonical.pathname)
+          ) {
+            return parsedCanonical.toString();
+          }
+        }
+      }
+      break;
+    } catch {
+      break;
+    }
+  }
+
+  return currentUrl.toString();
+}
+
+function parsePolarisHtml(
+  html: string,
   target: ParsedInstagramTarget
-): Promise<ExtractionResult | null> {
-  if (!target.shortcode) return null;
-
-  const response = await fetchWithTimeout(target.normalizedUrl, {
-    headers: {
-      'User-Agent': GOOGLEBOT_USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-      ...buildCookieHeader(),
-    },
-  });
-
-  if (!response.ok) return null;
-  const html = await response.text();
-  const shortcode = target.shortcode;
-
+): ExtractionResult | null {
+  const shortcode = target.shortcode || 'media';
   const jsonScripts = [...html.matchAll(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)];
   const items: ExtractedMediaItem[] = [];
   const seenUrls = new Set<string>();
-  let username: string | undefined;
+  let username: string | undefined = target.username;
   let authorName: string | undefined;
   let caption: string | undefined;
   let detectedKind: MediaKind = target.kind;
 
   for (const scriptMatch of jsonScripts) {
     const rawJson = scriptMatch[1];
-    if (!rawJson.includes('video_versions') && !rawJson.includes('image_versions2') && !rawJson.includes('carousel_media')) {
+    if (
+      !rawJson.includes('video_versions') &&
+      !rawJson.includes('image_versions2') &&
+      !rawJson.includes('carousel_media')
+    ) {
       continue;
     }
 
@@ -391,7 +533,6 @@ async function tryGooglebotWebExtraction(
       const nodes = findPolarisMediaNodes(parsedJson);
       if (nodes.length === 0) continue;
 
-      // Prefer node matching target shortcode if present
       const primaryNode = nodes.find((n) => n.code === shortcode) || nodes[0];
       if (!username && primaryNode.user?.username) username = primaryNode.user.username;
       if (!authorName && primaryNode.user?.full_name) authorName = primaryNode.user.full_name;
@@ -450,7 +591,12 @@ async function tryGooglebotWebExtraction(
             filename: sanitizeDownloadFilename(`instakosh_${username || shortcode}`, 'mp4'),
             qualityLabel: vid.height ? `${vid.height}p MP4` : 'HD MP4',
           });
-        } else if (thumb.url && !seenUrls.has(thumb.url) && target.kind !== 'reel' && target.kind !== 'video') {
+        } else if (
+          thumb.url &&
+          !seenUrls.has(thumb.url) &&
+          target.kind !== 'reel' &&
+          target.kind !== 'video'
+        ) {
           seenUrls.add(thumb.url);
           detectedKind = 'photo';
           items.push({
@@ -472,13 +618,32 @@ async function tryGooglebotWebExtraction(
     }
   }
 
+  // Fallback inside the same HTML for og:video or escaped video_url
+  if (items.length === 0) {
+    const ogVideo =
+      extractMetaContent(html, 'og:video:secure_url') || extractMetaContent(html, 'og:video');
+    const ogImage = extractMetaContent(html, 'og:image');
+    const videoUrlMatch = html.match(/"video_url":"([^"]+)"/);
+    const candidateVideo = ogVideo || (videoUrlMatch?.[1] ? decodeHtmlEntities(videoUrlMatch[1]) : undefined);
+    if (candidateVideo && isAllowedInstagramCdnUrl(candidateVideo).valid) {
+      items.push({
+        id: `${shortcode}-v-1`,
+        type: 'video',
+        url: candidateVideo,
+        thumbnailUrl: ogImage && isAllowedInstagramCdnUrl(ogImage).valid ? ogImage : undefined,
+        filename: sanitizeDownloadFilename(`instakosh_${username || shortcode}`, 'mp4'),
+        qualityLabel: 'HD MP4',
+      });
+    }
+  }
+
   if (items.length === 0) return null;
 
   return {
     ok: true,
     sourceUrl: target.normalizedUrl,
     normalizedUrl: target.normalizedUrl,
-    shortcode,
+    shortcode: target.shortcode,
     username,
     authorName,
     authorHandle: username ? `@${username}` : undefined,
@@ -488,6 +653,72 @@ async function tryGooglebotWebExtraction(
     extractedVia: 'server-graphql',
     extractedAt: new Date().toISOString(),
   };
+}
+
+async function tryBotHtmlPolarisExtraction(
+  target: ParsedInstagramTarget
+): Promise<ExtractionResult | null> {
+  if (!target.shortcode) return null;
+
+  const candidateUrls = [target.normalizedUrl];
+  if (target.kind === 'reel' || target.kind === 'video') {
+    candidateUrls.push(`https://www.instagram.com/p/${encodeURIComponent(target.shortcode)}/`);
+  }
+
+  for (const pageUrl of candidateUrls) {
+    for (const ua of BOT_HTML_USER_AGENTS) {
+      try {
+        const response = await fetchWithTimeout(
+          pageUrl,
+          {
+            headers: {
+              'User-Agent': ua,
+              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'en-US,en;q=0.9',
+              ...buildCookieHeader(),
+            },
+          },
+          8500
+        );
+        if (!response.ok) continue;
+        const html = await response.text();
+        const parsed = parsePolarisHtml(html, target);
+        if (parsed) return parsed;
+      } catch {
+        // Try next user-agent or URL
+      }
+    }
+  }
+
+  return null;
+}
+
+async function tryAuthenticatedMediaInfoApi(
+  target: ParsedInstagramTarget
+): Promise<ExtractionResult | null> {
+  if (!target.shortcode || !process.env.IG_SESSION_COOKIE?.trim()) return null;
+  const mediaId = shortcodeToMediaId(target.shortcode);
+  if (!mediaId) return null;
+
+  const response = await fetchWithTimeout(
+    `https://www.instagram.com/api/v1/media/${mediaId}/info/`,
+    {
+      headers: {
+        'User-Agent': DESKTOP_USER_AGENT,
+        Accept: 'application/json',
+        'X-IG-App-ID': '936619743392459',
+        ...buildCookieHeader(),
+      },
+    },
+    9000
+  );
+  if (!response.ok) return null;
+  const json = (await response.json()) as { items?: PolarisMediaNode[] };
+  const primaryNode = json.items?.[0];
+  if (!primaryNode) return null;
+
+  const wrappedHtml = `<script type="application/json">${JSON.stringify(primaryNode)}</script>`;
+  return parsePolarisHtml(wrappedHtml, target);
 }
 
 function extractItemsFromMediaJson(
@@ -846,92 +1077,110 @@ async function tryGraphQlExtraction(
 async function tryServerCobaltFallback(
   target: ParsedInstagramTarget
 ): Promise<ExtractionResult | null> {
-  const cobaltUrl = process.env.COBALT_API_URL?.trim();
-  if (!cobaltUrl) return null;
+  const rawCobalt = process.env.COBALT_API_URL?.trim();
+  if (!rawCobalt) return null;
 
-  let endpoint: URL;
-  try {
-    endpoint = new URL(cobaltUrl);
-    if (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') {
-      return null;
+  const endpoints = rawCobalt
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+
+  for (const cobaltUrl of endpoints) {
+    let endpoint: URL;
+    try {
+      endpoint = new URL(cobaltUrl);
+      if (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') {
+        continue;
+      }
+    } catch {
+      continue;
     }
-  } catch {
-    return null;
+
+    try {
+      const response = await fetchWithTimeout(
+        endpoint.toString(),
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            url: target.normalizedUrl,
+            videoQuality: '1080',
+          }),
+        },
+        9000
+      );
+
+      if (!response.ok) continue;
+      const data = (await response.json()) as {
+        status?: string;
+        url?: string;
+        picker?: Array<{ type?: string; url?: string; thumb?: string }>;
+      };
+
+      const items: ExtractedMediaItem[] = [];
+      if (data.status === 'picker' && Array.isArray(data.picker)) {
+        data.picker.forEach((entry, idx) => {
+          if (!entry.url) return;
+          const isVideo = entry.type === 'video';
+          items.push({
+            id: `cobalt-${idx + 1}`,
+            type: isVideo ? 'video' : 'photo',
+            url: entry.url,
+            thumbnailUrl: entry.thumb,
+            filename: sanitizeDownloadFilename(
+              `instakosh_${target.shortcode || target.username || 'story'}_${idx + 1}`,
+              isVideo ? 'mp4' : 'jpg'
+            ),
+            qualityLabel: isVideo ? 'HD MP4' : 'Original JPG',
+          });
+        });
+      } else if (data.url) {
+        const isPhoto = /\.(jpg|jpeg|png|webp)(\?|$)/i.test(data.url);
+        items.push({
+          id: 'cobalt-1',
+          type: isPhoto ? 'photo' : 'video',
+          url: data.url,
+          filename: sanitizeDownloadFilename(
+            `instakosh_${target.shortcode || target.username || 'media'}`,
+            isPhoto ? 'jpg' : 'mp4'
+          ),
+          qualityLabel: isPhoto ? 'Original JPG' : 'HD MP4',
+        });
+      }
+
+      if (items.length > 0) {
+        return {
+          ok: true,
+          sourceUrl: target.normalizedUrl,
+          normalizedUrl: target.normalizedUrl,
+          shortcode: target.shortcode,
+          username: target.username,
+          authorHandle: target.username ? `@${target.username}` : undefined,
+          kind: target.kind,
+          items,
+          extractedVia: 'server-cobalt',
+          extractedAt: new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Try next Cobalt endpoint
+    }
   }
 
-  const response = await fetchWithTimeout(endpoint.toString(), {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      url: target.normalizedUrl,
-      videoQuality: '1080',
-    }),
-  });
-
-  if (!response.ok) return null;
-  const data = (await response.json()) as {
-    status?: string;
-    url?: string;
-    picker?: Array<{ type?: string; url?: string; thumb?: string }>;
-  };
-
-  const items: ExtractedMediaItem[] = [];
-  if (data.status === 'picker' && Array.isArray(data.picker)) {
-    data.picker.forEach((entry, idx) => {
-      if (!entry.url) return;
-      const isVideo = entry.type === 'video';
-      items.push({
-        id: `cobalt-${idx + 1}`,
-        type: isVideo ? 'video' : 'photo',
-        url: entry.url,
-        thumbnailUrl: entry.thumb,
-        filename: sanitizeDownloadFilename(
-          `instakosh_${target.shortcode || target.username || 'story'}_${idx + 1}`,
-          isVideo ? 'mp4' : 'jpg'
-        ),
-        qualityLabel: isVideo ? 'HD MP4' : 'Original JPG',
-      });
-    });
-  } else if (data.url) {
-    const isPhoto = /\.(jpg|jpeg|png|webp)(\?|$)/i.test(data.url);
-    items.push({
-      id: 'cobalt-1',
-      type: isPhoto ? 'photo' : 'video',
-      url: data.url,
-      filename: sanitizeDownloadFilename(
-        `instakosh_${target.shortcode || target.username || 'media'}`,
-        isPhoto ? 'jpg' : 'mp4'
-      ),
-      qualityLabel: isPhoto ? 'Original JPG' : 'HD MP4',
-    });
-  }
-
-  if (items.length === 0) return null;
-
-  return {
-    ok: true,
-    sourceUrl: target.normalizedUrl,
-    normalizedUrl: target.normalizedUrl,
-    shortcode: target.shortcode,
-    username: target.username,
-    authorHandle: target.username ? `@${target.username}` : undefined,
-    kind: target.kind,
-    items,
-    extractedVia: 'server-cobalt',
-    extractedAt: new Date().toISOString(),
-  };
+  return null;
 }
 
 export async function extractInstagramMedia(rawUrl: string): Promise<ExtractionResult> {
-  const parsed = parseInstagramUrl(rawUrl);
+  const resolvedInput = await resolveShareOrShortUrl(rawUrl).catch(() => rawUrl);
+  const parsed = parseInstagramUrl(resolvedInput);
   if (!parsed.ok || !parsed.target) {
     return {
       ok: false,
       sourceUrl: rawUrl,
-      normalizedUrl: rawUrl,
+      normalizedUrl: resolvedInput,
       kind: 'video',
       items: [],
       extractedVia: 'server-og',
@@ -949,15 +1198,19 @@ export async function extractInstagramMedia(rawUrl: string): Promise<ExtractionR
     if (cobaltRes) return cobaltRes;
 
     if (target.shortcode) {
-      // 1. Googlebot HTML Polaris JSON extraction (returns true progressive MP4 video_versions & carousels)
-      const googlebotRes = await tryGooglebotWebExtraction(target).catch(() => null);
-      if (googlebotRes) return googlebotRes;
+      // 1. Authenticated media info API when IG_SESSION_COOKIE is set
+      const authMediaRes = await tryAuthenticatedMediaInfoApi(target).catch(() => null);
+      if (authMediaRes) return authMediaRes;
 
-      // 2. Embed captioned/standard HTML fallback
+      // 2. Multi-crawler HTML Polaris JSON extraction (returns true progressive MP4 video_versions & carousels)
+      const botHtmlRes = await tryBotHtmlPolarisExtraction(target).catch(() => null);
+      if (botHtmlRes) return botHtmlRes;
+
+      // 3. Embed captioned/standard HTML fallback
       const embedRes = await tryEmbedExtraction(target).catch(() => null);
       if (embedRes) return embedRes;
 
-      // 3. Legacy GraphQL query fallback
+      // 4. Legacy GraphQL query fallback
       const gqlRes = await tryGraphQlExtraction(target).catch(() => null);
       if (gqlRes) return gqlRes;
     }
