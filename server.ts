@@ -25,6 +25,7 @@ async function startServer() {
 
   // Allow cross-origin API calls from GitHub Pages or Render frontends
   app.use('/api', (req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     const origin = req.headers.origin;
     if (origin) {
       try {

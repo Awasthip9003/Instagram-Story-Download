@@ -3,7 +3,7 @@ import { Check, Copy, ExternalLink, Mail, User, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { COPY, type Language } from '../i18n/copy';
 
-const DEVELOPER_PHOTO = '/assets/aistudio/IMG-20261207-WA0006_ea7ab5c4.jpg';
+const DEVELOPER_PHOTO = '/developer-photo.jpg';
 const DEVELOPER_EMAIL = 'awasthip9003@gmail.com';
 const DEVELOPER_INSTAGRAM_HANDLE = 'awasthip1567';
 const DEVELOPER_GITHUB_HANDLE = 'Awasthip9003';
