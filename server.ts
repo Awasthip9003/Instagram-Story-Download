@@ -99,13 +99,30 @@ async function startServer() {
         upstreamHeaders.Range = req.headers.range;
       }
 
-      const upstream = await fetch(check.parsed.toString(), {
-        headers: upstreamHeaders,
-        redirect: 'manual',
-        signal: controller.signal,
-      });
+      let currentTarget = check.parsed;
+      let upstream: Response | null = null;
+      for (let hop = 0; hop < 3; hop++) {
+        const resHop = await fetch(currentTarget.toString(), {
+          headers: upstreamHeaders,
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+        const location = resHop.headers.get('location');
+        if (location && resHop.status >= 300 && resHop.status < 400) {
+          const nextUrl = new URL(location, currentTarget).toString();
+          const nextCheck = isAllowedInstagramCdnUrl(nextUrl);
+          if (!nextCheck.valid || !nextCheck.parsed) {
+            res.status(400).json({ error: 'Redirected media URL is not an allowed Instagram CDN host.' });
+            return;
+          }
+          currentTarget = nextCheck.parsed;
+          continue;
+        }
+        upstream = resHop;
+        break;
+      }
 
-      if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
+      if (!upstream || (!upstream.ok && upstream.status !== 206) || !upstream.body) {
         res.status(502).json({ error: 'Upstream Instagram CDN declined the download request.' });
         return;
       }

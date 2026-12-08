@@ -40,9 +40,9 @@ const BOT_HTML_USER_AGENTS = [
   APPLEBOT_USER_AGENT,
   CRAWLER_USER_AGENT,
   BINGBOT_USER_AGENT,
-  DUCKDUCKBOT_USER_AGENT,
-  GOOGLEBOT_MOBILE_USER_AGENT,
 ] as const;
+
+const TELEGRAM_BOT_USER_AGENT = 'TelegramBot (like TwitterBot)';
 
 interface ParsedInstagramTarget {
   normalizedUrl: string;
@@ -79,6 +79,12 @@ export function isAllowedInstagramCdnUrl(rawUrl: string): { valid: boolean; pars
     const host = parsed.hostname.toLowerCase();
     if (isIpv4OrPrivateHost(host)) {
       return { valid: false };
+    }
+    if (
+      (host === 'www.fxinstagram.com' || host === 'fxinstagram.com' || host === 'd.fxinstagram.com') &&
+      (/^\/(?:video|image|grid)\//i.test(parsed.pathname) || /\.(?:mp4|jpg|jpeg|png|webp)$/i.test(parsed.pathname))
+    ) {
+      return { valid: true, parsed };
     }
     const allowed = ALLOWED_CDN_SUFFIXES.some(
       (suffix) => host === suffix.slice(1) || host.endsWith(suffix)
@@ -1186,6 +1192,88 @@ async function tryServerCobaltFallback(
   return null;
 }
 
+async function tryFxInstagramFallback(
+  target: ParsedInstagramTarget
+): Promise<ExtractionResult | null> {
+  if (!target.shortcode) return null;
+
+  const code = encodeURIComponent(target.shortcode);
+  const pathKind =
+    target.kind === 'reel' ? 'reel' : target.kind === 'video' ? 'tv' : 'p';
+  const fxUrl = `https://www.fxinstagram.com/${pathKind}/${code}/`;
+
+  const response = await fetchWithTimeout(
+    fxUrl,
+    {
+      headers: {
+        'User-Agent': TELEGRAM_BOT_USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+    },
+    8000
+  );
+
+  if (!response.ok) return null;
+  const html = await response.text();
+
+  const ogVideo =
+    extractMetaContent(html, 'og:video:secure_url') ||
+    extractMetaContent(html, 'og:video') ||
+    extractMetaContent(html, 'twitter:player:stream');
+  const ogImage = extractMetaContent(html, 'og:image');
+  const ogTitle = extractMetaContent(html, 'og:title');
+  const ogDesc = extractMetaContent(html, 'og:description');
+  const widthStr = extractMetaContent(html, 'og:video:width');
+  const heightStr = extractMetaContent(html, 'og:video:height');
+  const width = widthStr ? Number.parseInt(widthStr, 10) || undefined : undefined;
+  const height = heightStr ? Number.parseInt(heightStr, 10) || undefined : undefined;
+
+  const handleMatch = ogTitle?.match(/\(@([a-zA-Z0-9._]+)\)/);
+  const username = target.username || handleMatch?.[1];
+  const authorName = ogTitle?.replace(/\s*\(@[a-zA-Z0-9._]+\)\s*$/, '').trim() || undefined;
+  const safeThumb = ogImage && isAllowedInstagramCdnUrl(ogImage).valid ? ogImage : undefined;
+
+  const items: ExtractedMediaItem[] = [];
+  if (ogVideo && isAllowedInstagramCdnUrl(ogVideo).valid) {
+    items.push({
+      id: `${target.shortcode}-fx-1`,
+      type: 'video',
+      url: ogVideo,
+      thumbnailUrl: safeThumb,
+      width,
+      height,
+      filename: sanitizeDownloadFilename(`instakosh_${username || target.shortcode}`, 'mp4'),
+      qualityLabel: height ? `${height}p MP4` : 'HD MP4',
+    });
+  } else if (safeThumb && target.kind !== 'reel' && target.kind !== 'video') {
+    items.push({
+      id: `${target.shortcode}-fx-1`,
+      type: 'photo',
+      url: safeThumb,
+      thumbnailUrl: safeThumb,
+      filename: sanitizeDownloadFilename(`instakosh_${username || target.shortcode}`, 'jpg'),
+      qualityLabel: 'Original JPG',
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    ok: true,
+    sourceUrl: target.normalizedUrl,
+    normalizedUrl: target.normalizedUrl,
+    shortcode: target.shortcode,
+    username,
+    authorName,
+    authorHandle: username ? `@${username}` : undefined,
+    caption: ogDesc,
+    kind: target.kind === 'reel' ? 'reel' : items[0].type === 'video' ? 'video' : 'photo',
+    items,
+    extractedVia: 'server-embed',
+    extractedAt: new Date().toISOString(),
+  };
+}
+
 export async function extractInstagramMedia(rawUrl: string): Promise<ExtractionResult> {
   const resolvedInput = await resolveShareOrShortUrl(rawUrl).catch(() => rawUrl);
   const parsed = parseInstagramUrl(resolvedInput);
@@ -1219,11 +1307,15 @@ export async function extractInstagramMedia(rawUrl: string): Promise<ExtractionR
       const botHtmlRes = await tryBotHtmlPolarisExtraction(target).catch(() => null);
       if (botHtmlRes) return botHtmlRes;
 
-      // 3. Embed captioned/standard HTML fallback
+      // 3. FXInstagram OpenGraph media fallback (reliable when cloud host IPs are rate-limited by Meta)
+      const fxRes = await tryFxInstagramFallback(target).catch(() => null);
+      if (fxRes) return fxRes;
+
+      // 4. Embed captioned/standard HTML fallback
       const embedRes = await tryEmbedExtraction(target).catch(() => null);
       if (embedRes) return embedRes;
 
-      // 4. Legacy GraphQL query fallback
+      // 5. Legacy GraphQL query fallback
       const gqlRes = await tryGraphQlExtraction(target).catch(() => null);
       if (gqlRes) return gqlRes;
     }
